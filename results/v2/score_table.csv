@@ -1,0 +1,11 @@
+split,method,n_common_slots,n_common_dates,mae_bikes_per_hour,gain_vs_last_week_pct,gain_vs_four_week_pct,selected_on_validation,comparison_note
+validation,baseline_last_week,6547,273,39.479151,0.000000,-14.971237,False,Common complete rows include both baselines and all models; method coverage is reported separately.
+validation,baseline_four_week_mean,6547,273,34.338285,13.021724,0.000000,True,Common complete rows include both baselines and all models; method coverage is reported separately.
+validation,ridge,6547,273,71.687808,-81.583966,-108.769332,False,Common complete rows include both baselines and all models; method coverage is reported separately.
+validation,random_forest,6547,273,36.708507,7.017992,-6.902565,False,Common complete rows include both baselines and all models; method coverage is reported separately.
+validation,gradient_boosting,6547,273,41.018188,-3.898354,-19.453223,False,Common complete rows include both baselines and all models; method coverage is reported separately.
+test,baseline_last_week,2208,92,38.702899,0.000000,-25.062747,False,Common complete rows include both baselines and all models; method coverage is reported separately.
+test,baseline_four_week_mean,2208,92,30.946784,20.040138,0.000000,True,Common complete rows include both baselines and all models; method coverage is reported separately.
+test,ridge,2208,92,91.979767,-137.656017,-197.219143,False,Common complete rows include both baselines and all models; method coverage is reported separately.
+test,random_forest,2208,92,36.743883,5.061677,-18.732474,False,Common complete rows include both baselines and all models; method coverage is reported separately.
+test,gradient_boosting,2208,92,45.064844,-16.437905,-45.620443,False,Common complete rows include both baselines and all models; method coverage is reported separately.

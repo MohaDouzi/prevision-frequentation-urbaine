@@ -1,7 +1,13 @@
 import numpy as np
 import pandas as pd
 
-from freq_urb.features import FEATURE_COLUMNS, build_features
+from freq_urb.config import V2_CONFIG
+from freq_urb.features import (
+    FEATURE_COLUMNS,
+    V2_FEATURE_COLUMNS,
+    build_decision_features,
+    build_features,
+)
 
 
 def make_hourly_frame(rows: int = 220) -> pd.DataFrame:
@@ -37,3 +43,48 @@ def test_holiday_flag_is_deterministic():
     features = build_features(make_hourly_frame())
     new_year = features.loc[features["timestamp_local"].dt.date.eq(pd.Timestamp("2024-01-01").date())]
     assert new_year["is_holiday"].eq(1).all()
+
+
+def make_decision_frame() -> pd.DataFrame:
+    timezone = V2_CONFIG.timezone
+    timestamps = pd.date_range(
+        "2026-06-01 00:00", "2026-07-20 23:00", freq="h", tz=timezone
+    )
+    values = np.arange(len(timestamps), dtype=float)
+    utc = timestamps.tz_convert("UTC")
+    return pd.DataFrame(
+        {
+            "site": "test",
+            "timestamp_local_floating": timestamps.tz_localize(None),
+            "timestamp_utc": utc,
+            "measurement_end_utc": utc + pd.Timedelta(hours=1),
+            "timestamp_status": "valid",
+            "count_bikes_per_hour": values,
+            "count_nb": values / 2,
+            "count_sb": values / 2,
+            "temperature_c": values,
+            "precipitation_mm": values / 100,
+            "wind_speed_kmh": values / 10,
+        }
+    )
+
+
+def test_v2_features_are_frozen_at_monday_18_for_tuesday_21():
+    raw = make_decision_frame()
+    first = build_decision_features(raw, V2_CONFIG)
+    origin = pd.Timestamp("2026-07-13 18:00", tz=V2_CONFIG.timezone).tz_convert("UTC")
+    mutated = raw.copy()
+    future = mutated["timestamp_utc"] > origin
+    mutated.loc[future, "count_bikes_per_hour"] += 1_000_000
+    mutated.loc[future, "temperature_c"] += 1_000_000
+    second = build_decision_features(mutated, V2_CONFIG)
+    target_text = "2026-07-14 21:00"
+    target_a = first["target_timestamp_local"].dt.strftime("%Y-%m-%d %H:%M")
+    target_b = second["target_timestamp_local"].dt.strftime("%Y-%m-%d %H:%M")
+    row_a = first.loc[target_a.eq(target_text)].iloc[0]
+    row_b = second.loc[target_b.eq(target_text)].iloc[0]
+    pd.testing.assert_series_equal(
+        row_a[V2_FEATURE_COLUMNS], row_b[V2_FEATURE_COLUMNS], check_names=False
+    )
+    assert row_a["forecast_origin_local"].isoformat() == "2026-07-13T18:00:00-07:00"
+    assert row_a["latest_count_source_local"].isoformat() == "2026-07-13T17:00:00-07:00"

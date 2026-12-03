@@ -1,0 +1,16 @@
+split,evaluation_window,method,n_common_slots,n_common_dates,mae_bikes_per_hour,gain_vs_last_week_pct,gain_vs_four_week_pct
+validation,validation_2025_q3,baseline_last_week,2208,92,31.103714,0.000000,-9.654680
+validation,validation_2025_q3,baseline_four_week_mean,2208,92,28.365149,8.804622,0.000000
+validation,validation_2025_q3,ridge,2208,92,72.833788,-134.164281,-156.772092
+validation,validation_2025_q3,random_forest,2208,92,40.564502,-30.416909,-43.008244
+validation,validation_2025_q3,gradient_boosting,2208,92,43.269481,-39.113551,-52.544519
+validation,validation_2026_q1,baseline_last_week,2156,90,37.006494,0.000000,-11.868090
+validation,validation_2026_q1,baseline_four_week_mean,2156,90,33.080473,10.609004,0.000000
+validation,validation_2026_q1,ridge,2156,90,52.955796,-43.098660,-60.081738
+validation,validation_2026_q1,random_forest,2156,90,29.030108,21.554015,12.243974
+validation,validation_2026_q1,gradient_boosting,2156,90,31.653333,14.465464,4.314148
+validation,validation_2026_q2,baseline_last_week,2183,91,50.392579,0.000000,-21.071747
+validation,validation_2026_q2,baseline_four_week_mean,2183,91,41.622080,17.404347,0.000000
+validation,validation_2026_q2,ridge,2183,91,89.029032,-76.670918,-113.898567
+validation,validation_2026_q2,random_forest,2183,91,40.391783,19.845771,2.955875
+validation,validation_2026_q2,gradient_boosting,2183,91,47.990140,4.767446,-15.299717

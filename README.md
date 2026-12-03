@@ -1,21 +1,33 @@
-# Prévision de fréquentation urbaine
+# Prévision de fréquentation urbaine — V1 et V2
 
-Projet personnel de data science, publié pour être audité par un tiers. Il n'est ni commandé, ni validé, ni affilié à JCDecaux. Aucun logo, document de candidature, coordonnée privée ou secret n'est inclus.
+Projet personnel de data science, sans commande ni validation de JCDecaux. Le site reste le Fremont Bridge à Seattle. Le compteur mesure des vélos détectés par heure, pas des personnes uniques ni une exposition publicitaire.
 
-## Résumé en une minute
+## Question métier de la V2
 
-La cible est le nombre de vélos détectés pendant un créneau horaire par le compteur combiné du Fremont Bridge à Seattle. Ce compteur utilise des boucles inductives sur les cheminements piétons/vélos : il compte des passages détectés, pas des personnes uniques, des regards vers une publicité ou une exposition publicitaire.
+À 18:00 heure locale de Seattle, peut-on prévoir heure par heure les passages du lendemain ? La prévision doit utiliser uniquement les informations disponibles à cet instant. La journée cible `D` est donc associée à un unique `forecast_origin` : `D-1 18:00` dans `America/Los_Angeles`.
 
-La référence est la valeur du même créneau local sept jours plus tôt. Les données couvrent le 1er janvier 2024 au 30 septembre 2026 ; le découpage final est temporel : entraînement jusqu'au 31 décembre 2025, validation du 1er janvier au 30 juin 2026, test du 1er juillet au 30 septembre 2026 (`2026-07-01` à `2026-09-30`).
+La V1 historique est conservée dans [results/v1/](results/v1/) et dans l'historique Git. Son gain de 20,02 % appartient exclusivement à son ancien protocole, qui construisait les variables au début de chaque heure cible. La V2 est séparée dans [results/v2/](results/v2/) et n'essaie pas de reproduire ce chiffre.
 
-| Split | Baseline MAE | Random Forest MAE | Gain relatif | Créneaux comparés |
-| --- | ---: | ---: | ---: | ---: |
-| Validation | 43,719 | 26,880 | 38,52 % | 4 341 |
-| Test final | 38,703 | 30,954 | 20,02 % | 2 208 |
+## Conclusion V2
 
-Le Random Forest a été choisi uniquement sur la validation. Le test final n'a pas servi à choisir, régler ou réentraîner le modèle. Les chiffres ci-dessus proviennent de [results/score_table.csv](results/score_table.csv) et peuvent être recalculés depuis les prédictions publiées, sans télécharger les données et sans réentraîner les modèles.
+La règle simple « moyenne du même créneau sur les quatre semaines précédentes » est retenue. Sur les trois fenêtres de validation chronologique, sa MAE moyenne est de 34,356 passages par heure, contre 36,662 pour la Random Forest et 39,501 pour la semaine précédente. Sur la période test `2026-07-01` à `2026-09-30`, déjà examinée dans la V1 et donc présentée comme une ré-évaluation, elle obtient une MAE de 30,947 sur 2 208 créneaux, contre 36,744 pour la Random Forest et 38,703 pour la semaine précédente.
 
-## Reproduire le score publié depuis un clone neuf
+| Période | Méthode | Créneaux communs | Dates | MAE (passages/heure) |
+| --- | --- | ---: | ---: | ---: |
+| Validation agrégée | Semaine précédente | 6 547 | 273 | 39,479 |
+| Validation agrégée | Moyenne des 4 semaines | 6 547 | 273 | 34,338 |
+| Validation agrégée | Ridge | 6 547 | 273 | 71,688 |
+| Validation agrégée | Random Forest | 6 547 | 273 | 36,709 |
+| Validation agrégée | Gradient Boosting | 6 547 | 273 | 41,018 |
+| Test ré-examiné | Semaine précédente | 2 208 | 92 | 38,703 |
+| Test ré-examiné | Moyenne des 4 semaines | 2 208 | 92 | 30,947 |
+| Test ré-examiné | Ridge | 2 208 | 92 | 91,980 |
+| Test ré-examiné | Random Forest | 2 208 | 92 | 36,744 |
+| Test ré-examiné | Gradient Boosting | 2 208 | 92 | 45,065 |
+
+La règle simple est recommandée parce qu'elle est légèrement meilleure sur le test, meilleure en moyenne sur trois validations, facile à expliquer et moins coûteuse à maintenir. Je réexaminerais ce choix si une nouvelle période complète montre une inversion durable, si un flux météo prévisionnel réellement disponible à 18:00 est ajouté, ou si plusieurs sites et événements changent le régime.
+
+## Reproduire depuis un clone neuf
 
 ```bash
 git clone https://github.com/MohaDouzi/prevision-frequentation-urbaine.git
@@ -26,62 +38,53 @@ python3 -m venv .venv
 .venv/bin/python scripts/recalculate_scores.py
 ```
 
-La dernière commande lit seulement [results/predictions_final.csv.gz](results/predictions_final.csv.gz) et écrit [results/score_table_recalculated.csv](results/score_table_recalculated.csv). Elle recalcule la MAE, le nombre de créneaux complets et le gain relatif pour la validation et le test. Elle ne télécharge rien et ne réentraîne aucun modèle.
+La dernière commande lit uniquement [results/v2/predictions_final.csv.gz](results/v2/predictions_final.csv.gz) et écrit [results/v2/score_table_recalculated.csv](results/v2/score_table_recalculated.csv). Elle recalcule les MAE depuis les prédictions exportées, sans téléchargement ni réentraînement.
 
-Pour refaire tout le pipeline de données et de modèles sur les snapshots publiés :
+Pour refaire la préparation UTC et l'expérience V2 :
 
 ```bash
-.venv/bin/python scripts/prepare_data.py
-.venv/bin/python scripts/run_experiment.py
+.venv/bin/python scripts/prepare_v2_data.py
+.venv/bin/python scripts/run_v2_experiment.py
 .venv/bin/python scripts/make_figures.py
 ```
 
-Pour re-télécharger les sources auprès de leurs producteurs, utiliser explicitement :
+Pour vérifier explicitement la référence V1 :
 
 ```bash
-.venv/bin/python scripts/download_data.py
+.venv/bin/python scripts/recalculate_scores.py --version v1
+.venv/bin/python scripts/make_figures.py --version v1
 ```
 
-Cette dernière action peut produire un snapshot différent si le producteur corrige son historique. C'est la différence entre « recalculer le score de l'expérience publiée », qui est stable grâce au fichier de prédictions versionné, et « refaire l'expérience avec des données téléchargées aujourd'hui », qui dépend de l'état actuel des API.
+La commande `scripts/download_data.py` reste disponible pour re-télécharger les snapshots, mais une nouvelle extraction peut être révisée par les producteurs. Le score publié est reproductible sans service externe à partir de la table de prédictions versionnée.
 
-## Comment le score est calculé
+## Instant de décision et données disponibles
 
-Une ligne de [results/predictions_final.csv.gz](results/predictions_final.csv.gz) contient le site, le créneau local, l'observation, la baseline et les trois prédictions. Les lignes avec une observation, une baseline et les trois prédictions présentes sont comparées sur exactement le même sous-ensemble dans chaque split.
+La source Seattle est un historique Socrata publié mensuellement. Le backtest ne prétend donc pas reproduire une latence de production : il simule un flux compteur où la valeur de l'intervalle `[17:00,18:00)` devient disponible à 18:00. En production, il faudrait un flux opérationnel du capteur avec une garantie de délai ; il ne faudrait pas attendre la publication mensuelle.
 
-Pour un modèle (m), la métrique est :
+La source Seattle fournit des timestamps flottants sans offset. La V2 les interprète comme heure locale `America/Los_Angeles`, convertit les horaires valides en instants UTC et conserve les anomalies : les `02:00` des passages à l'heure d'été sont `nonexistent_local_time`, et les `01:00` des retours à l'heure d'hiver sont `ambiguous_local_time`. Ces lignes ne sont ni déplacées ni fusionnées.
 
-```text
-MAE(m) = moyenne(|observation - prédiction_m|)
-```
+Les jointures météo V2 sont préparées sur `timestamp_utc`, mais la météo n'est pas utilisée. L'archive Open-Meteo contient un temps valide, pas une heure d'émission de prévision permettant de démontrer que la météo du lendemain était connue à 18:00. La V2 est donc volontairement sans météo future.
 
-L'unité est donc le nombre moyen de vélos détectés par heure d'écart absolu. Le gain est `(MAE_baseline - MAE_modèle) / MAE_baseline`, exprimé en pourcentage. Les prédictions sont ramenées à zéro si un modèle produit une valeur négative, car un comptage ne peut pas être négatif.
+Les variables V2 sont explicables : calendrier de la journée cible, valeur du même créneau de la semaine précédente, moyenne du même créneau sur quatre semaines, dernier comptage terminé à 18:00 et moyennes des six et vingt-quatre dernières heures terminées. Toutes les lignes d'une journée partagent le même `forecast_origin`.
 
-## Données et provenance
+L'exemple contrôlable du mardi 14 juillet 2026 à 21:00 est dans [results/v2/feature_trace_tuesday_21h.csv](results/v2/feature_trace_tuesday_21h.csv) et la fraîcheur des familles de variables dans [results/v2/feature_freshness.csv](results/v2/feature_freshness.csv).
 
-- [sources/manifest.json](sources/manifest.json) donne les URL, licences, périodes, transformations, dates d'extraction et empreintes SHA-256 des réponses finales.
-- [sources/SOURCES.md](sources/SOURCES.md) explique la provenance en langage lisible.
-- [data/README.md](data/README.md) décrit les snapshots bruts et la table normalisée.
-- Les réponses brutes du compteur et de la météo sont publiées dans [data/raw/](data/raw/), et la table jointe dans [data/processed/](data/processed/).
+## Sources et artefacts
 
-Le compteur de Seattle est déclaré `PUBLIC_DOMAIN` dans ses métadonnées et attribué à la City of Seattle. Open-Meteo est documenté sous les termes indiqués dans le manifeste, avec attribution à conserver. Le code de ce dépôt est sous MIT ; les conditions des sources restent celles de leurs producteurs.
+- [sources/manifest.json](sources/manifest.json) : URL, licences, périodes, empreintes, sémantique de disponibilité et hypothèses.
+- [sources/SOURCES.md](sources/SOURCES.md) : provenance lisible et contrôle des fuseaux.
+- [data/processed/v2_modeling_table.csv.gz](data/processed/v2_modeling_table.csv.gz) : table jointe par instant UTC avec statuts DST.
+- [results/v2/score_table.csv](results/v2/score_table.csv) : tableau final des deux baselines et trois modèles.
+- [results/v2/coverage_table.csv](results/v2/coverage_table.csv) : couverture propre à chaque méthode.
+- [results/v2/validation_window_scores.csv](results/v2/validation_window_scores.csv) : trois fenêtres de validation.
+- [results/v2/error_breakdown.csv](results/v2/error_breakdown.csv) : heures, week-end et jours fériés, avec nombres de créneaux et de dates.
+- [figures/v2/figure_01_ordinary_day.png](figures/v2/figure_01_ordinary_day.png) : journée ordinaire.
+- [figures/v2/figure_02_difficult_day.png](figures/v2/figure_02_difficult_day.png) : journée difficile.
+- [figures/v2/figure_03_score_comparison.png](figures/v2/figure_03_score_comparison.png) : comparaison finale.
 
-## Protocole final
+Le code est sous MIT. Les conditions des données restent celles de la City of Seattle et d'Open-Meteo. Aucun CV, fichier `.env`, identifiant, secret ou environnement virtuel n'est publié.
 
-Les variables disponibles au début du créneau sont : heure et jour encodés de manière cyclique, week-end, jour férié, saison, lag de 24 heures, lag de 168 heures, moyenne glissante des 24 heures précédentes et météo décalée d'une heure. La météo observée du créneau à prédire n'est volontairement pas utilisée : dans une mise en production, elle ne serait connue qu'après le créneau, sauf à la remplacer par une prévision météo disponible à l'instant de décision.
+## Documents d'entretien
 
-Les candidats sont une Ridge (`alpha=10` avec standardisation), un Random Forest (`200` arbres, profondeur maximale `20`) et un Gradient Boosting (`250` estimateurs, taux d'apprentissage `0,04`). Tous les paramètres sont dans [src/freq_urb/models.py](src/freq_urb/models.py) et la configuration des dates dans [src/freq_urb/config.py](src/freq_urb/config.py). Les expériences sont résumées dans [experiments/EXPERIMENTS.csv](experiments/EXPERIMENTS.csv).
-
-La requête SQL exécutée pour matérialiser la table horaire propre est [sql/build_features.sql](sql/build_features.sql). La construction des variables temporelles et retardées est en Python dans [src/freq_urb/features.py](src/freq_urb/features.py), avec des tests anti-fuite dans [tests/test_features.py](tests/test_features.py).
-
-## Résultats, figures et entretien
-
-- [RAPPORT_PROJET.md](RAPPORT_PROJET.md) : rapport complet, limites et distinction entre les deux formes de reproductibilité.
-- [FICHE_ENTRETIEN.md](FICHE_ENTRETIEN.md) : parcours oral de cinq minutes, réponses aux questions techniques et démonstration de trois minutes.
-- [figures/figure_01_weekly_profile.png](figures/figure_01_weekly_profile.png) : phénomène horaire et différence semaine/week-end.
-- [figures/figure_02_test_mae.png](figures/figure_02_test_mae.png) : comparaison sur le test final.
-- [figures/figure_03_example_day.png](figures/figure_03_example_day.png) : journée réelle où le modèle est moins bon que la baseline en moyenne.
-- [results/score_by_hour_test.csv](results/score_by_hour_test.csv) : où le modèle gagne ou perd par heure.
-
-## Limites à dire clairement
-
-Le compteur ne mesure ni les individus uniques ni l'exposition à un support publicitaire. L'étude porte sur un seul site, un seul type de passage et un historique dont le producteur peut réviser les lignes. Les variables de météo sont historiques et retardées, pas des prévisions météo opérationnelles. Les événements, travaux, incidents, campagnes, fermetures et changements de capteur ne sont pas observés ; leurs effets restent des hypothèses et empêchent de transformer directement la prévision en décision de planification média.
+- [RAPPORT_PROJET.md](RAPPORT_PROJET.md) : protocole V1/V2, tables, limites et conclusion.
+- [FICHE_ENTRETIEN.md](FICHE_ENTRETIEN.md) : réponse orale de deux minutes, démonstration et trois puces de CV.

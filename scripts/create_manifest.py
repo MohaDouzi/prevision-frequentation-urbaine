@@ -31,7 +31,7 @@ if __name__ == "__main__":
             "period": "2024-01-01 through 2026-09-30, local hourly slots",
             "file": "data/raw/seattle_counter_2024-01-01_2026-09-30.json",
             "sha256": sha256(ROOT / "data/raw/seattle_counter_2024-01-01_2026-09-30.json"),
-            "transformation": "Kept date and combined count, converted counts to numeric, sorted and de-duplicated local timestamps.",
+            "transformation": "Kept the floating local date and combined count, converted counts to numeric, and retained every source row. V2 maps only unambiguous America/Los_Angeles local times to UTC; nonexistent and ambiguous DST rows remain flagged instead of being shifted.",
         },
         {
             "name": "Open-Meteo historical hourly weather",
@@ -42,7 +42,7 @@ if __name__ == "__main__":
             "period": "2024-01-01 through 2026-09-30, America/Los_Angeles hourly slots",
             "file": "data/raw/open_meteo_2024-01-01_2026-09-30.json",
             "sha256": sha256(ROOT / "data/raw/open_meteo_2024-01-01_2026-09-30.json"),
-            "transformation": "Joined on local timestamp; temperature, precipitation and wind are used only with a one-hour lag in features.",
+            "transformation": "V2 joins only valid timestamps on timestamp_utc for audit. The archive has valid times but no forecast issuance timestamp, so no weather value is used as a next-day feature.",
         },
         {
             "name": "US holiday calendar",
@@ -61,7 +61,25 @@ if __name__ == "__main__":
         "extracted_at": args.extracted_at,
         "timezone": "America/Los_Angeles",
         "sources": entries,
-        "published_snapshot_note": "The two raw API responses and their SHA-256 hashes are committed. Re-downloading today may produce a different upstream snapshot; the published score is reproducible from results/predictions_final.csv.gz without any download or retraining.",
+        "v1_reference_commit": "6931d5453a3d058c71561d9b2e87eb01d51ff325",
+        "v2_protocol": {
+            "decision_timezone": "America/Los_Angeles",
+            "decision_local_time": "18:00",
+            "target": "All hourly slots of the next local calendar day",
+            "forecast_origin": "D-1 18:00 local for every slot of target date D",
+            "counter_availability_assumption": "The interval [17:00,18:00) is usable at 18:00. This simulates an operational sensor stream; the published Seattle history itself is refreshed monthly.",
+            "utc_join_rule": "Valid source local timestamps are converted to UTC before joins. No nonexistent or ambiguous local timestamp is shifted or merged.",
+            "future_weather": "Excluded. Open-Meteo archive rows do not expose a forecast issuance time that can be compared with the 18:00 origin.",
+            "validation_windows": [
+                ["validation_2025_q3", "2025-07-01", "2025-09-30"],
+                ["validation_2026_q1", "2026-01-01", "2026-03-31"],
+                ["validation_2026_q2", "2026-04-01", "2026-06-30"],
+            ],
+            "test_window": ["test_2026_q3_reexamined", "2026-07-01", "2026-09-30"],
+            "processed_snapshot": "data/processed/v2_modeling_table.csv.gz",
+            "prediction_snapshot": "results/v2/predictions_final.csv.gz",
+        },
+        "published_snapshot_note": "The two raw API responses and their SHA-256 hashes are committed. Re-downloading today may produce a different upstream snapshot; the V2 score is reproducible from results/v2/predictions_final.csv.gz without any download or retraining.",
     }
     target = ROOT / "sources" / "manifest.json"
     target.parent.mkdir(parents=True, exist_ok=True)

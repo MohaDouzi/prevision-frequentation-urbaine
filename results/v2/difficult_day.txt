@@ -1,0 +1,6 @@
+target_date=2026-07-06
+selected_method=baseline_four_week_mean
+n_slots=24
+last_week_mae=120.250000
+four_week_mae=108.916667
+selected_mae=108.916667

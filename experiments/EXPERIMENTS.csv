@@ -1,5 +1,17 @@
-experiment_id,model,features,validation_rule,validation_mae_bikes_per_hour,test_mae_bikes_per_hour,test_relative_gain_vs_baseline_pct,selected,status,note
-E0,baseline_last_week,lag_168_only,chronological split; same complete slots,43.718959,38.702899,0.000000,false,reference,Same local slot seven days earlier.
-E1,ridge,calendar lags rolling weather_lagged,chronological split; same complete slots,37.575115,39.097249,-1.018916,false,evaluated,Ridge alpha=10 with standardized features.
-E2,random_forest,calendar lags rolling weather_lagged,chronological split; same complete slots,26.880373,30.954499,20.020205,true,selected,200 trees; max_depth=20; min_samples_leaf=2; random_state=42.
-E3,gradient_boosting,calendar lags rolling weather_lagged,chronological split; same complete slots,30.446863,33.473434,13.511816,false,evaluated,250 estimators; learning_rate=0.04; max_depth=3; Huber loss.
+version,experiment_id,split,window,method,feature_set,n_common_slots,n_common_dates,mae_passages_per_hour,selected,notes
+V1,V1-E0,validation,2026-01-01_to_2026-06-30,baseline_last_week,V1_start_of_hour_features,4341,181,43.718959,false,V1 reference only
+V1,V1-E1,validation,2026-01-01_to_2026-06-30,ridge,V1_start_of_hour_features,4341,181,37.575115,false,V1 reference only
+V1,V1-E2,validation,2026-01-01_to_2026-06-30,random_forest,V1_start_of_hour_features,4341,181,26.880373,true,V1 reference only
+V1,V1-E3,validation,2026-01-01_to_2026-06-30,gradient_boosting,V1_start_of_hour_features,4341,181,30.446863,false,V1 reference only
+V1,V1-T0,test,2026-07-01_to_2026-09-30,baseline_last_week,V1_start_of_hour_features,2208,92,38.702899,false,V1 reference only
+V1,V1-T1,test,2026-07-01_to_2026-09-30,random_forest,V1_start_of_hour_features,2208,92,30.954499,true,V1 reference only
+V2,V2-V0,validation,aggregate_common_rows,baseline_last_week,decision_18_no_future_weather,6547,273,39.479151,false,Selection is based on mean MAE across three windows
+V2,V2-V1,validation,aggregate_common_rows,baseline_four_week_mean,decision_18_no_future_weather,6547,273,34.338285,true,Selection is based on mean MAE across three windows
+V2,V2-V2,validation,aggregate_common_rows,ridge,decision_18_no_future_weather,6547,273,71.687808,false,Selection is based on mean MAE across three windows
+V2,V2-V3,validation,aggregate_common_rows,random_forest,decision_18_no_future_weather,6547,273,36.708507,false,Selection is based on mean MAE across three windows
+V2,V2-V4,validation,aggregate_common_rows,gradient_boosting,decision_18_no_future_weather,6547,273,41.018188,false,Selection is based on mean MAE across three windows
+V2,V2-T0,test,2026-07-01_to_2026-09-30,baseline_last_week,decision_18_no_future_weather,2208,92,38.702899,false,Test period already examined in V1
+V2,V2-T1,test,2026-07-01_to_2026-09-30,baseline_four_week_mean,decision_18_no_future_weather,2208,92,30.946784,true,Test period already examined in V1
+V2,V2-T2,test,2026-07-01_to_2026-09-30,ridge,decision_18_no_future_weather,2208,92,91.979767,false,Test period already examined in V1
+V2,V2-T3,test,2026-07-01_to_2026-09-30,random_forest,decision_18_no_future_weather,2208,92,36.743883,false,Test period already examined in V1
+V2,V2-T4,test,2026-07-01_to_2026-09-30,gradient_boosting,decision_18_no_future_weather,2208,92,45.064844,false,Test period already examined in V1

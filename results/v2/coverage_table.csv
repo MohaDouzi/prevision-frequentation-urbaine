@@ -1,0 +1,11 @@
+split,method,n_observed_slots,n_available_slots,n_available_dates,coverage_pct_of_observed
+validation,baseline_last_week,6551,6550,273,99.984735
+validation,baseline_four_week_mean,6551,6547,273,99.938941
+validation,ridge,6551,6551,273,100.000000
+validation,random_forest,6551,6551,273,100.000000
+validation,gradient_boosting,6551,6551,273,100.000000
+test,baseline_last_week,2208,2208,92,100.000000
+test,baseline_four_week_mean,2208,2208,92,100.000000
+test,ridge,2208,2208,92,100.000000
+test,random_forest,2208,2208,92,100.000000
+test,gradient_boosting,2208,2208,92,100.000000

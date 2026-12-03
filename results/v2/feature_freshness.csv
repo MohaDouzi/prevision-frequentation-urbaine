@@ -1,0 +1,6 @@
+example_target_timestamp_local,feature_family,variables,forecast_origin_local,latest_source_used_local,availability_rule,used_in_v2
+2026-07-14T21:00:00-07:00,target_calendar,"target hour; weekday; holiday; month",2026-07-13T18:00:00-07:00,2026-07-14T21:00:00-07:00,calendar known before the decision,true
+2026-07-14T21:00:00-07:00,same_slot_history,baseline_last_week,2026-07-13T18:00:00-07:00,2026-07-07T21:00:00-07:00,past completed counter interval,true
+2026-07-14T21:00:00-07:00,same_slot_history,baseline_four_week_mean,2026-07-13T18:00:00-07:00,2026-07-07T21:00:00-07:00,four completed prior weekly slots,true
+2026-07-14T21:00:00-07:00,recent_counter,count_last_completed; recent_mean_6h; recent_mean_24h,2026-07-13T18:00:00-07:00,2026-07-13T17:00:00-07:00,interval ending at decision time,true
+2026-07-14T21:00:00-07:00,future_weather,none,2026-07-13T18:00:00-07:00,,archive has no forecast issuance timestamp,false

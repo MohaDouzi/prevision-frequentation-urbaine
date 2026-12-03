@@ -1,81 +1,65 @@
-# Fiche d'entretien technique — parcours oral de cinq minutes
+# Fiche d'entretien — défendre la V2 en deux minutes
 
-## Fil conducteur de cinq minutes
+## Réponse orale de deux minutes
 
-Je commence par la question métier et je définis précisément la cible : ici, des vélos détectés par heure sur un compteur public, pas des personnes exposées à une publicité. Je montre ensuite la baseline de la semaine précédente et le découpage chronologique, puis je compare Ridge, Random Forest et Gradient Boosting sur la validation avant de verrouiller le test final du 2026-07-01 au 2026-09-30. Je termine par le gain de 20,02 % sur 2 208 créneaux identiques, la journée du 4 juillet où le modèle perd contre la baseline, et les informations manquantes avant toute décision média.
+« La décision préparée est prise à 18:00 à Seattle : prévoir, pour le lendemain, le nombre de vélos détectés à chaque heure sur le Fremont Bridge. Le compteur donne un nombre de passages dans un intervalle horaire ; ce n'est pas directement une audience, car il ne distingue ni les individus ni la visibilité d'une publicité.
 
-## Questions probables et réponses orales
+J'ai donc associé toutes les heures d'une journée au même `forecast_origin`, 18:00 la veille. À cet instant, je connais le calendrier de demain, les quatre mêmes créneaux des semaines précédentes et les comptages terminés, mais pas les observations de demain ni la météo réalisée de demain. La source publique Seattle étant mensuelle, j'ai explicitement simulé un flux opérationnel où le comptage 17:00–18:00 devient disponible à 18:00.
 
-### Que compte exactement un capteur ? Pourquoi un nombre de passages ne donne-t-il pas directement le nombre de personnes exposées à une publicité ?
+J'ai comparé deux règles simples et trois modèles sur les mêmes lignes : le créneau de la semaine précédente, la moyenne du même créneau des quatre semaines précédentes, Ridge, Random Forest et Gradient Boosting. La sélection est faite sur trois fenêtres chronologiques ; la période juillet–septembre 2026 est conservée comme test ré-examiné de la V1, pas comme une nouvelle période indépendante.
 
-Le compteur du Fremont Bridge utilise des boucles inductives sur les cheminements piétons/vélos et agrège les vélos détectés pendant une heure, avec deux champs directionnels et une colonne combinée. Un passage peut être le même individu plusieurs fois, le capteur ne mesure pas l'identité ni le temps passé dans le champ visuel, et le fichier ne contient pas la visibilité d'un support. Je parle donc de « vélos détectés par heure », jamais d'audience publicitaire.
+La moyenne des quatre semaines gagne : MAE moyenne de validation 34,36 passages par heure, contre 36,66 pour la forêt et 39,50 pour la semaine précédente. Sur le test, elle obtient 30,95 sur 2 208 créneaux, contre 36,74 pour la forêt et 38,70 pour la semaine précédente. Je recommanderais donc la règle simple : elle est plus facile à expliquer, presque sans coût de maintenance, et le modèle n'apporte pas de gain suffisant ici pour justifier sa complexité. Je réexaminerais ce choix avec un nouveau trimestre complet, un flux météo dont l'heure d'émission est connue ou des variables d'événements et de travaux. »
 
-Contrôle : la définition du producteur est reprise dans [sources/SOURCES.md](sources/SOURCES.md) et dans les données brutes [data/raw/seattle_counter_2024-01-01_2026-09-30.json](data/raw/seattle_counter_2024-01-01_2026-09-30.json).
+## Questions techniques probables
 
-### Pourquoi le même créneau de la semaine précédente est-il une référence exigeante ? Quand cette règle échoue-t-elle dans nos données ?
+### Que compte le capteur ?
 
-Le lag de 168 heures respecte immédiatement le jour et l'heure, donc il capture une partie de la saisonnalité hebdomadaire sans entraîner de modèle. Il échoue quand la semaine comparable n'est pas comparable : jour férié, événement, travaux, rupture de capteur ou météo très différente. Dans nos résultats, la faiblesse est visible sur des journées atypiques comme le 4 juillet 2026, où la MAE du modèle est 71,046 contre 68,833 pour la baseline.
+Il compte les vélos détectés par les boucles inductives sur les cheminements du pont, agrégés sur une heure. Un même cycliste peut repasser, le capteur ne mesure pas l'identité, le temps de regard ni la visibilité d'une publicité : je parle donc de passages détectés, pas de personnes exposées.
 
-Contrôle : [results/example_day_predictions.csv](results/example_day_predictions.csv) et [figures/figure_03_example_day.png](figures/figure_03_example_day.png).
+### Pourquoi comparer aussi la moyenne des quatre semaines ?
 
-### Qu'apprend une régression Ridge et à quoi sert sa pénalisation ? Quelle différence de principe entre une Random Forest qui moyenne des arbres et un Gradient Boosting qui corrige progressivement les erreurs ?
+La semaine précédente respecte le calendrier mais peut être atypique ; la moyenne des quatre mêmes créneaux réduit l'influence d'une seule semaine anormale. Elle est une baseline exigeante et explicable, mais elle perd sa couverture si l'une des quatre observations manque ; cette couverture est publiée séparément.
 
-La Ridge apprend une combinaison additive des variables, après standardisation, et la pénalisation L2 réduit les coefficients pour stabiliser la solution quand les variables sont corrélées ; elle échange donc un peu de biais contre moins de variance. Une Random Forest construit des arbres variés et moyenne leurs sorties, tandis qu'un Gradient Boosting ajoute séquentiellement des arbres pour corriger les résidus des précédents. Dans cette expérience, la validation donne 37,575 à la Ridge, 26,880 au Random Forest et 30,447 au Gradient Boosting.
+### Qu'est-ce qui est réellement connu à 18:00 ?
 
-Contrôle : les paramètres sont dans [src/freq_urb/models.py](src/freq_urb/models.py), les résultats dans [experiments/EXPERIMENTS.csv](experiments/EXPERIMENTS.csv).
+Pour prévoir mardi 21:00, l'origine est lundi 18:00. J'utilise le calendrier de mardi, les mêmes créneaux jusqu'au mardi précédent, et l'historique du compteur terminé à lundi 18:00 ; je n'utilise ni lundi 21:00, ni mardi matin, ni une météo réalisée après lundi 18:00.
 
-### Pourquoi une validation chronologique ? Donne un exemple daté du projet où une variable apparemment légitime introduirait une information venue du futur.
+### Pourquoi ne pas utiliser la météo ?
 
-Une validation chronologique reproduit l'usage réel : apprendre sur le passé et prévoir une période ultérieure, sans mélanger les régimes. Pour prévoir le 4 juillet 2026 à 19:00, utiliser la météo réalisée à 19:00 ou le total de la journée du 4 juillet introduirait une information disponible seulement après le début du créneau ; utiliser le comptage de 20:00 serait une fuite encore plus directe. Le code n'utilise que la météo de 18:00 et les observations strictement antérieures, avec un test séparé de juillet à septembre.
+L'archive Open-Meteo donne une heure valide, mais pas l'heure d'émission de la prévision correspondante. Sans cette origine, je ne peux pas démontrer qu'une température du lendemain était connue à 18:00 ; je préfère donc une V2 sans météo future plutôt qu'une variable qui fuit le futur.
 
-Contrôle : [src/freq_urb/features.py](src/freq_urb/features.py) et les dates dans [src/freq_urb/config.py](src/freq_urb/config.py).
+### Pourquoi les dates et les fuseaux sont-ils importants ?
 
-### Pourquoi la MAE ? Que représente-t-elle dans notre unité ? Quelle limite importante masque-t-elle ? Que changerait une métrique comme la RMSE ?
+La source Seattle est un timestamp flottant sans offset. Je l'interprète comme heure locale, convertis les lignes valides en UTC pour les jointures, et marque comme non utilisables les `02:00` inexistantes au printemps et les `01:00` ambigus à l'automne ; je ne les déplace pas arbitrairement.
 
-La MAE est directement lisible : 30,954 signifie qu'en moyenne la prédiction s'écarte de 30,954 vélos détectés par heure, sans amplifier les écarts. Elle masque toutefois la direction de l'erreur et donne le même poids à une erreur de 50 dans une heure creuse et à une erreur de 50 dans une pointe ; elle ne dit pas non plus si quelques catastrophes existent. La RMSE élèverait les grandes erreurs au carré et serait plus sensible aux pics, mais serait moins directement exprimable dans l'unité d'un écart typique.
+### Comment les modèles ont-ils été évalués ?
 
-Contrôle : formule et unité dans [README.md](README.md), chiffres dans [results/score_table.csv](results/score_table.csv).
+Chaque validation entraîne sur les dates antérieures à sa fenêtre et prédit une fenêtre ultérieure : juillet–septembre 2025, janvier–mars 2026, puis avril–juin 2026. La sélection utilise la moyenne des MAE de ces trois fenêtres ; juillet–septembre 2026 a déjà été inspecté dans la V1 et reste donc un test ré-examiné, sans réglage dessus.
 
-### Quel modèle a été retenu sur la validation ? Quel résultat a-t-il obtenu sur le test final, face à la baseline et sur exactement les mêmes observations ?
+### Que disent exactement les résultats ?
 
-Le Random Forest a été retenu parce qu'il a la plus petite MAE de validation : 26,880 contre 43,719 pour la baseline, soit 38,52 % de gain. Sur le test final, il obtient 30,954 contre 38,703, soit 20,02 % de gain, sur exactement 2 208 lignes complètes comparables. Le test n'a pas servi à choisir le modèle.
+Sur les 6 547 créneaux communs de validation, la moyenne des quatre semaines obtient 34,338, la forêt 36,709 et la semaine précédente 39,479. Sur les 2 208 créneaux communs du test, les valeurs sont respectivement 30,947, 36,744 et 38,703 ; la conclusion n'est pas « le machine learning gagne », mais « cette règle simple gagne dans ce protocole ».
 
-Contrôle : lignes `validation` et `test` de [results/score_table.csv](results/score_table.csv), ou [figures/figure_02_test_mae.png](figures/figure_02_test_mae.png).
+### Où la méthode se trompe-t-elle ?
 
-### Où le modèle apporte-t-il réellement quelque chose ? Où fait-il moins bien ? Quelles explications avons-nous testées et lesquelles restent des hypothèses ?
+Les pointes restent difficiles : à 17:00, la MAE de la règle retenue est 81,174 sur 92 dates. Les jours fériés sont encore plus incertains : seulement trois dates sont observées et la MAE est 75,403, légèrement pire que la semaine précédente à 75,069 ; sans événements ni travaux, je ne transforme pas ce constat en explication causale.
 
-Le gain est surtout aux heures de pointe : à 17h, la MAE passe de 100,674 à 85,149, et à 8h de 65,728 à 54,238. Le modèle fait légèrement moins bien à 0h, 11,496 contre 10,804, et sur la journée du 4 juillet, 71,046 contre 68,833 ; une vraie ligne de cette journée est 505 observés contre 231 pour la baseline et 190,842225 pour le Random Forest à 19:00. Nous avons contrôlé l'erreur par heure et inspecté une journée atypique ; l'effet exact des événements, travaux et ruptures de capteur reste une hypothèse car aucune table causale n'est publiée.
+### Que pourrait décider une équipe métier ?
 
-Contrôle : [results/score_by_hour_test.csv](results/score_by_hour_test.csv), [results/example_day_predictions.csv](results/example_day_predictions.csv) et [figures/figure_03_example_day.png](figures/figure_03_example_day.png).
+Elle peut préparer des créneaux à vérifier, dimensionner une collecte ou comparer des niveaux de fréquentation attendus la veille. Elle ne peut pas déduire une audience publicitaire : il manque la visibilité, les profils, les événements, les travaux, l'inventaire des faces et un coût métier des erreurs.
 
-### Si une équipe JCDecaux voulait utiliser ces prévisions pour choisir des créneaux, quelle décision pourrait-elle raisonnablement prendre ? Quelle information lui manquerait encore ?
+## Trois éléments à ouvrir en démonstration
 
-Elle pourrait raisonnablement utiliser le modèle pour prioriser des créneaux de pointe à vérifier, dimensionner une collecte complémentaire ou comparer des scénarios de fréquentation, avec une marge d'incertitude. Elle ne devrait pas transformer directement la sortie en nombre de personnes exposées ou en valeur média. Il manquerait notamment l'audience réellement visible, les événements et travaux, le sens et le profil des passants, l'inventaire des faces, ainsi qu'un coût métier des erreurs.
+1. [Journée ordinaire du 21 août 2026](figures/v2/figure_01_ordinary_day.png). Phrase : « La règle retenue suit correctement la forme de cette journée, avec une MAE de 24,448 sur 24 créneaux. » Relance probable : « Est-ce un exemple choisi après avoir vu les résultats ? » Réponse : « Oui, il est défini comme la journée complète la plus proche de la MAE médiane ; la table des journées et la règle de sélection sont publiées. »
 
-Contrôle : limites et périmètre dans [RAPPORT_PROJET.md](RAPPORT_PROJET.md).
+2. [Tableau final](results/v2/score_table.csv). Phrase : « Sur 2 208 mêmes créneaux, la moyenne des quatre semaines est à 30,947, devant la forêt à 36,744 ; la baseline simple est donc la méthode retenue. » Relance probable : « Peut-on refaire la MAE sans le modèle ? » Réponse : « Oui, `python scripts/recalculate_scores.py` lit uniquement les prédictions V2 exportées. »
 
-## Démonstration sans exécuter le code — trois minutes
+3. [Journée difficile du 6 juillet 2026](figures/v2/figure_02_difficult_day.png). Phrase : « Même la règle retenue atteint 108,917 de MAE sur cette journée atypique ; la moyenne globale ne doit pas masquer ce risque. » Relance probable : « Quelle variable manque ? » Réponse : « Un journal daté des événements, travaux et incidents, ainsi qu'un flux opérationnel du capteur ; la météo future n'est pas ajoutée sans heure d'émission. »
 
-### 1. Comprendre le phénomène — 45 secondes
+## Trois puces de CV prêtes à copier
 
-À ouvrir : [figures/figure_01_weekly_profile.png](figures/figure_01_weekly_profile.png).
+- Construit une prévision horaire de passages sur le compteur du Fremont Bridge avec un protocole disponible à 18:00 la veille, une normalisation des timestamps locaux en UTC et un traitement explicite des anomalies de changement d'heure.
+- Comparé deux baselines explicables, une Ridge, une Random Forest et un Gradient Boosting sur trois fenêtres de validation chronologique ; la moyenne du même créneau sur quatre semaines a été retenue avec une MAE de 34,36 passages par heure en validation.
+- Publié les prédictions, les dates sources, les requêtes SQL/SQLite de préparation, les figures et les tests `pytest` ; sur 2 208 créneaux du test ré-examiné, la règle retenue atteint une MAE de 30,95 contre 38,70 pour la baseline de la semaine précédente.
 
-Phrase à dire : « La forme horaire est différente selon le type de journée : les jours ouvrés ont des pointes marquées, alors que le week-end est plus étalé ; c'est précisément pourquoi une référence hebdomadaire est un bon point de départ mais pas une vérité universelle. »
-
-Relance probable : « Avez-vous contrôlé que ce n'est pas seulement la météo ? » Réponse : « La météo est jointe et utilisée avec un retard d'une heure, mais je n'ai pas de protocole causal ni de journal d'événements ; je présente donc cette figure comme un phénomène descriptif, pas comme un effet causal. »
-
-### 2. Juger la performance — 60 secondes
-
-À ouvrir : [results/score_table.csv](results/score_table.csv), puis éventuellement [figures/figure_02_test_mae.png](figures/figure_02_test_mae.png).
-
-Phrase à dire : « Le choix a été fait sur la validation et le Random Forest garde un gain de 20,02 % sur 2 208 créneaux jamais utilisés pour choisir ; la comparaison est équitable parce que chaque ligne a observation, baseline et trois prédictions. »
-
-Relance probable : « Pouvez-vous retrouver le chiffre sans le modèle ? » Réponse : « Oui, `python scripts/recalculate_scores.py` lit uniquement `results/predictions_final.csv.gz`, recalcule la MAE et le gain, puis produit une table indépendante. »
-
-### 3. Discuter une limite — 75 secondes
-
-À ouvrir : [figures/figure_03_example_day.png](figures/figure_03_example_day.png).
-
-Phrase à dire : « Le 4 juillet 2026, la journée est atypique : à 19:00 on observe 505 passages, alors que la baseline prévoit 231 et le Random Forest 190,842225 ; sur cette journée, le modèle est même légèrement moins bon que la baseline. »
-
-Relance probable : « Quelle action prendriez-vous ? » Réponse : « Je déclencherais une vérification d'événement, de travaux et de qualité du capteur avant de modifier le modèle ; il ne faut pas attribuer automatiquement l'écart à la météo ou au modèle sans information externe. »
+Outils effectivement utilisés : Python, pandas, NumPy, scikit-learn, Matplotlib, requests, `holidays`, SQLite/SQL, pytest et Git. SQLite sert à matérialiser la table horaire d'audit ; il n'est pas présenté comme un moteur de production.

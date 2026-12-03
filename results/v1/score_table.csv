@@ -1,0 +1,9 @@
+split,model,n_slots,mae_bikes_per_hour,relative_gain_vs_baseline_pct,selected_on_validation,comparison_note
+validation,baseline_last_week,4341,43.718959,0.000000,False,Same complete slots for all rows in a split; no retraining on validation/test.
+validation,ridge,4341,37.575115,14.053043,False,Same complete slots for all rows in a split; no retraining on validation/test.
+validation,random_forest,4341,26.880373,38.515523,True,Same complete slots for all rows in a split; no retraining on validation/test.
+validation,gradient_boosting,4341,30.446863,30.357759,False,Same complete slots for all rows in a split; no retraining on validation/test.
+test,baseline_last_week,2208,38.702899,0.000000,False,Same complete slots for all rows in a split; no retraining on validation/test.
+test,ridge,2208,39.097249,-1.018916,False,Same complete slots for all rows in a split; no retraining on validation/test.
+test,random_forest,2208,30.954499,20.020205,True,Same complete slots for all rows in a split; no retraining on validation/test.
+test,gradient_boosting,2208,33.473434,13.511816,False,Same complete slots for all rows in a split; no retraining on validation/test.

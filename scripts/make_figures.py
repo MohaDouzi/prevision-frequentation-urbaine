@@ -2,8 +2,10 @@
 """Create the final figures from the published extract and predictions."""
 
 from pathlib import Path
+import argparse
 import sys
 
+import holidays
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 import pandas as pd
@@ -11,7 +13,16 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from freq_urb.config import CONFIG, FIGURES, RESULTS  # noqa: E402
+from freq_urb.config import (  # noqa: E402
+    CONFIG,
+    FIGURES,
+    RESULTS,
+    V1_FIGURES,
+    V1_RESULTS,
+    V2_CONFIG,
+    V2_FIGURES,
+    V2_RESULTS,
+)
 from freq_urb.data import load_normalized  # noqa: E402
 
 
@@ -106,12 +117,230 @@ def figure_example_day(predictions: pd.DataFrame, selected: str) -> str:
     return str(chosen_date)
 
 
+def _v2_display_name(method: str) -> str:
+    return {
+        "baseline_last_week": "Same slot previous week",
+        "baseline_four_week_mean": "Mean same slot, previous 4 weeks",
+        "ridge": "Ridge",
+        "random_forest": "Random Forest",
+        "gradient_boosting": "Gradient Boosting",
+    }.get(method, method.replace("_", " ").title())
+
+
+def _load_v2_outputs() -> tuple[pd.DataFrame, pd.DataFrame, str, str]:
+    predictions = pd.read_csv(V2_RESULTS / "predictions_final.csv.gz", compression="infer")
+    predictions["target_timestamp_local"] = pd.to_datetime(
+        predictions["target_timestamp_local"], utc=True
+    ).dt.tz_convert(V2_CONFIG.timezone)
+    scores = pd.read_csv(V2_RESULTS / "score_table.csv")
+    selected = (V2_RESULTS / "selected_method.txt").read_text(encoding="utf-8").strip()
+    test_baselines = scores.loc[
+        scores["split"].eq("test")
+        & scores["method"].isin(["baseline_last_week", "baseline_four_week_mean"])
+    ]
+    best_baseline = test_baselines.sort_values("mae_bikes_per_hour").iloc[0]["method"]
+    return predictions, scores, selected, best_baseline
+
+
+def _v2_daily_rows(predictions: pd.DataFrame, method: str) -> pd.DataFrame:
+    test = predictions.loc[predictions["split"].eq("test")].copy()
+    records = []
+    for date_text, group in test.groupby("target_date"):
+        records.append(
+            {
+                "target_date": date_text,
+                "n_slots": len(group),
+                "baseline_last_week_mae": (group["observation"] - group["baseline_last_week"]).abs().mean(),
+                "baseline_four_week_mae": (
+                    group["observation"] - group["baseline_four_week_mean"]
+                ).abs().mean(),
+                "selected_mae": (group["observation"] - group[method]).abs().mean(),
+            }
+        )
+    return pd.DataFrame(records)
+
+
+def _plot_v2_day(
+    predictions: pd.DataFrame,
+    selected: str,
+    best_baseline: str,
+    date_text: str,
+    filename: str,
+    title_prefix: str,
+) -> None:
+    day = predictions.loc[
+        predictions["target_date"].eq(date_text) & predictions["split"].eq("test")
+    ].sort_values("target_timestamp_local")
+    fig, ax = plt.subplots(figsize=(9, 5.2))
+    ax.plot(day["target_timestamp_local"], day["observation"], marker="o", linewidth=2, label="Observed")
+    ax.plot(
+        day["target_timestamp_local"],
+        day[best_baseline],
+        linestyle="--",
+        label=f"Best baseline: {_v2_display_name(best_baseline)}",
+    )
+    if selected != best_baseline:
+        ax.plot(
+            day["target_timestamp_local"],
+            day[selected],
+            label=f"Retained model: {_v2_display_name(selected)}",
+        )
+    else:
+        ax.plot(
+            day["target_timestamp_local"],
+            day[selected],
+            linewidth=2,
+            label=f"Retained method: {_v2_display_name(selected)}",
+        )
+    ax.set_title(
+        f"{title_prefix}: {date_text}\nFremont Bridge; test {V2_CONFIG.test_start} to {V2_CONFIG.test_end}"
+    )
+    ax.set_xlabel("Target local time (America/Los_Angeles)")
+    ax.set_ylabel("Detected bicycle passages per hour")
+    ax.tick_params(axis="x", rotation=35)
+    ax.grid(alpha=0.25)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(V2_FIGURES / filename, dpi=180)
+    plt.close(fig)
+    columns = [
+        "target_date",
+        "target_timestamp_local",
+        "observation",
+        "baseline_last_week",
+        "baseline_four_week_mean",
+    ]
+    if selected not in columns:
+        columns.append(selected)
+    day[columns].to_csv(
+        V2_RESULTS / filename.replace(".png", "_predictions.csv"),
+        index=False,
+        float_format="%.6f",
+    )
+
+
+def _write_v2_error_breakdown(predictions: pd.DataFrame, selected: str) -> None:
+    test = predictions.loc[predictions["split"].eq("test")].copy()
+    test["target_timestamp_local"] = pd.to_datetime(test["target_timestamp_local"], utc=True).dt.tz_convert(
+        V2_CONFIG.timezone
+    )
+    test["hour_local"] = test["target_timestamp_local"].dt.hour
+    test["day_type"] = test["target_timestamp_local"].dt.dayofweek.map(
+        lambda value: "weekend" if value >= 5 else "weekday"
+    )
+    holiday_calendar = holidays.US(years=range(2024, 2027))
+    test["holiday_type"] = test["target_timestamp_local"].dt.date.map(
+        lambda value: "holiday" if value in holiday_calendar else "non_holiday"
+    )
+    segments = [
+        ("hour", "hour_local"),
+        ("day_type", "day_type"),
+        ("holiday", "holiday_type"),
+    ]
+    records = []
+    for segment_type, column in segments:
+        for segment, group in test.groupby(column):
+            records.append(
+                {
+                    "segment_type": segment_type,
+                    "segment": str(segment),
+                    "n_slots": len(group),
+                    "n_dates": group["target_date"].nunique(),
+                    "last_week_mae": (group["observation"] - group["baseline_last_week"]).abs().mean(),
+                    "four_week_mae": (
+                        group["observation"] - group["baseline_four_week_mean"]
+                    ).abs().mean(),
+                    "selected_method": selected,
+                    "selected_mae": (group["observation"] - group[selected]).abs().mean(),
+                }
+            )
+    pd.DataFrame(records).to_csv(V2_RESULTS / "error_breakdown.csv", index=False, float_format="%.6f")
+
+
+def make_v2_figures() -> None:
+    V2_FIGURES.mkdir(parents=True, exist_ok=True)
+    predictions, scores, selected, best_baseline = _load_v2_outputs()
+    daily = _v2_daily_rows(predictions, selected)
+    complete_days = daily.loc[daily["n_slots"].eq(24)].copy()
+    median_error = complete_days["selected_mae"].median()
+    ordinary_date = complete_days.iloc[
+        (complete_days["selected_mae"] - median_error).abs().argsort().iloc[0]
+    ]["target_date"]
+    difficult_date = complete_days.sort_values("selected_mae", ascending=False).iloc[0]["target_date"]
+    _plot_v2_day(
+        predictions,
+        selected,
+        best_baseline,
+        ordinary_date,
+        "figure_01_ordinary_day.png",
+        "Ordinary test day",
+    )
+    _plot_v2_day(
+        predictions,
+        selected,
+        best_baseline,
+        difficult_date,
+        "figure_02_difficult_day.png",
+        "Difficult test day",
+    )
+    test_scores = scores.loc[scores["split"].eq("test")].copy()
+    fig, ax = plt.subplots(figsize=(9, 5.2))
+    short_labels = {
+        "baseline_last_week": "Previous\nweek",
+        "baseline_four_week_mean": "Same slot\n4-week mean",
+        "ridge": "Ridge",
+        "random_forest": "Random\nForest",
+        "gradient_boosting": "Gradient\nBoosting",
+    }
+    bars = ax.bar(
+        test_scores["method"].map(short_labels),
+        test_scores["mae_bikes_per_hour"],
+        color=["#4c78a8" if method.startswith("baseline") else "#f58518" for method in test_scores["method"]],
+    )
+    ax.bar_label(bars, fmt="%.1f", padding=3)
+    ax.set_title(
+        f"V2 final test: same complete slots\n{V2_CONFIG.test_start} to {V2_CONFIG.test_end}, local Seattle time"
+    )
+    ax.set_xlabel("Method")
+    ax.set_ylabel("MAE (detected bicycle passages per hour)")
+    ax.grid(axis="y", alpha=0.25)
+    ax.legend(
+        handles=[
+            Patch(facecolor="#4c78a8", label="Baselines"),
+            Patch(facecolor="#f58518", label="ML models"),
+        ]
+    )
+    fig.tight_layout()
+    fig.savefig(V2_FIGURES / "figure_03_score_comparison.png", dpi=180)
+    plt.close(fig)
+    daily.to_csv(V2_RESULTS / "daily_test_errors.csv", index=False, float_format="%.6f")
+    _write_v2_error_breakdown(predictions, selected)
+    for label, date_text in [("ordinary", ordinary_date), ("difficult", difficult_date)]:
+        row = daily.loc[daily["target_date"].eq(date_text)].iloc[0]
+        (V2_RESULTS / f"{label}_day.txt").write_text(
+            f"target_date={date_text}\nselected_method={selected}\n"
+            f"n_slots={int(row['n_slots'])}\n"
+            f"last_week_mae={row['baseline_last_week_mae']:.6f}\n"
+            f"four_week_mae={row['baseline_four_week_mae']:.6f}\n"
+            f"selected_mae={row['selected_mae']:.6f}\n",
+            encoding="utf-8",
+        )
+
+
 if __name__ == "__main__":
-    FIGURES.mkdir(parents=True, exist_ok=True)
-    raw = load_normalized(ROOT / "data" / "processed" / "modeling_table.csv.gz")
-    predictions = pd.read_csv(RESULTS / "predictions_final.csv.gz", compression="infer")
-    scores = pd.read_csv(RESULTS / "score_table.csv")
-    selected = (RESULTS / "selected_model.txt").read_text(encoding="utf-8").strip()
-    figure_weekly_profile(raw)
-    figure_model_mae(scores)
-    print(f"example_day={figure_example_day(predictions, selected)}")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--version", choices=["v1", "v2"], default="v2")
+    args = parser.parse_args()
+    if args.version == "v1":
+        FIGURES = V1_FIGURES
+        RESULTS = V1_RESULTS
+        FIGURES.mkdir(parents=True, exist_ok=True)
+        raw = load_normalized(ROOT / "data" / "processed" / "modeling_table.csv.gz")
+        predictions = pd.read_csv(RESULTS / "predictions_final.csv.gz", compression="infer")
+        scores = pd.read_csv(RESULTS / "score_table.csv")
+        selected = (RESULTS / "selected_model.txt").read_text(encoding="utf-8").strip()
+        figure_weekly_profile(raw)
+        figure_model_mae(scores)
+        print(f"example_day={figure_example_day(predictions, selected)}")
+    else:
+        make_v2_figures()

@@ -1,0 +1,6 @@
+method,mean_validation_mae_bikes_per_hour,min_validation_mae_bikes_per_hour,max_validation_mae_bikes_per_hour,n_validation_windows
+baseline_four_week_mean,34.355901,28.365149,41.622080,3
+random_forest,36.662131,29.030108,40.564502,3
+baseline_last_week,39.500929,31.103714,50.392579,3
+gradient_boosting,40.970985,31.653333,47.990140,3
+ridge,71.606205,52.955796,89.029032,3
