@@ -39,10 +39,15 @@ if __name__ == "__main__":
             "metadata_url": "https://open-meteo.com/en/data-licenses",
             "license": "CC BY 4.0 / Open-Meteo terms",
             "attribution": "Open-Meteo; model data attribution is included in the upstream terms",
-            "period": "2024-01-01 through 2026-09-30, America/Los_Angeles hourly slots",
-            "file": "data/raw/open_meteo_2024-01-01_2026-09-30.json",
-            "sha256": sha256(ROOT / "data/raw/open_meteo_2024-01-01_2026-09-30.json"),
-            "transformation": "V2 joins only valid timestamps on timestamp_utc for audit. The archive has valid times but no forecast issuance timestamp, so no weather value is used as a next-day feature.",
+            "period": "2024-01-01 through 2026-09-30, API response explicitly requested in UTC",
+            "file": "data/raw/open_meteo_utc_2024-01-01_2026-09-30.json",
+            "sha256": sha256(ROOT / "data/raw/open_meteo_utc_2024-01-01_2026-09-30.json"),
+            "transformation": "The API response is requested with timezone=UTC and joined on timestamp_utc. The archive has valid times but no forecast issuance timestamp, so no weather value is used as a next-day feature.",
+            "legacy_snapshot": {
+                "file": "data/raw/open_meteo_2024-01-01_2026-09-30.json",
+                "sha256": sha256(ROOT / "data/raw/open_meteo_2024-01-01_2026-09-30.json"),
+                "note": "V1/V2 historical snapshot requested with America/Los_Angeles; retained for historical traceability but not used for V2.1 UTC alignment.",
+            },
         },
         {
             "name": "US holiday calendar",
@@ -70,6 +75,7 @@ if __name__ == "__main__":
             "counter_availability_assumption": "The interval [17:00,18:00) is usable at 18:00. This simulates an operational sensor stream; the published Seattle history itself is refreshed monthly.",
             "utc_join_rule": "Valid source local timestamps are converted to UTC before joins. No nonexistent or ambiguous local timestamp is shifted or merged.",
             "future_weather": "Excluded. Open-Meteo archive rows do not expose a forecast issuance time that can be compared with the 18:00 origin.",
+            "weather_alignment": "V2.1 uses the UTC-requested snapshot for audit joins; the earlier local-time snapshot remains under legacy_snapshot.",
             "validation_windows": [
                 ["validation_2025_q3", "2025-07-01", "2025-09-30"],
                 ["validation_2026_q1", "2026-01-01", "2026-03-31"],
@@ -79,7 +85,17 @@ if __name__ == "__main__":
             "processed_snapshot": "data/processed/v2_modeling_table.csv.gz",
             "prediction_snapshot": "results/v2/predictions_final.csv.gz",
         },
-        "published_snapshot_note": "The two raw API responses and their SHA-256 hashes are committed. Re-downloading today may produce a different upstream snapshot; the V2 score is reproducible from results/v2/predictions_final.csv.gz without any download or retraining.",
+        "v21_protocol": {
+            "label": "V2.1 A/B/C controlled comparison",
+            "A": "Published V2; original date-based training cutoff and V2 features",
+            "B": "Measurement-end training cutoff at the first forecast origin; original V2 features",
+            "C": "Same corrected cutoff and same B/C rows, with baseline_last_week and baseline_four_week_mean added to ML features",
+            "same_rows_rule": "B and C use identical training rows and identical evaluation rows in every validation and test window",
+            "training_boundary_check": "For each window, interval end <= first forecast origin in UTC; the 17:00-18:00 interval is admitted and the 18:00-19:00 interval is excluded.",
+            "results": "results/v2_1/abc_scores_by_window.csv",
+            "predictions": "results/v2_1/predictions_bc.csv.gz",
+        },
+        "published_snapshot_note": "The raw counter response, both weather snapshots and their SHA-256 hashes are committed. Re-downloading today may produce a different upstream snapshot; V1, V2 and V2.1 scores are reproducible from their versioned prediction files without any download or retraining.",
     }
     target = ROOT / "sources" / "manifest.json"
     target.parent.mkdir(parents=True, exist_ok=True)

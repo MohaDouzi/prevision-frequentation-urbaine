@@ -13,6 +13,8 @@ V1_RESULTS = RESULTS / "v1"
 V2_RESULTS = RESULTS / "v2"
 V1_FIGURES = FIGURES / "v1"
 V2_FIGURES = FIGURES / "v2"
+V21_RESULTS = RESULTS / "v2_1"
+V21_FIGURES = FIGURES / "v2_1"
 
 
 @dataclass(frozen=True)
@@ -64,3 +66,23 @@ class V2ExperimentConfig:
 
 
 V2_CONFIG = V2ExperimentConfig()
+
+
+@dataclass(frozen=True)
+class V21ExperimentConfig:
+    """Controlled V2.1 comparison: A, B and C."""
+
+    timezone: str = "America/Los_Angeles"
+    decision_hour_local: int = 18
+    random_state: int = 42
+    test_start: str = "2026-07-01"
+    test_end: str = "2026-09-30"
+    test_name: str = "test_2026_q3_reexamined"
+    validation_windows: tuple[tuple[str, str, str], ...] = V2_CONFIG.validation_windows
+    baseline_feature_names: tuple[str, ...] = (
+        "baseline_last_week",
+        "baseline_four_week_mean",
+    )
+
+
+V21_CONFIG = V21ExperimentConfig()

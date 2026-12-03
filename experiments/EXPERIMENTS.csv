@@ -15,3 +15,9 @@ V2,V2-T1,test,2026-07-01_to_2026-09-30,baseline_four_week_mean,decision_18_no_fu
 V2,V2-T2,test,2026-07-01_to_2026-09-30,ridge,decision_18_no_future_weather,2208,92,91.979767,false,Test period already examined in V1
 V2,V2-T3,test,2026-07-01_to_2026-09-30,random_forest,decision_18_no_future_weather,2208,92,36.743883,false,Test period already examined in V1
 V2,V2-T4,test,2026-07-01_to_2026-09-30,gradient_boosting,decision_18_no_future_weather,2208,92,45.064844,false,Test period already examined in V1
+V2.1,V21-A-validation,validation,mean_of_3_windows,baseline_four_week_mean,V2_published_features,NA,NA,34.355901,true,Window winners: 4-week mean; Random Forest; Random Forest
+V2.1,V21-B-validation,validation,mean_of_3_windows,baseline_four_week_mean,corrected_cutoff_V2_features,NA,NA,34.355901,true,Same B/C training and evaluation rows; window winners: 4-week mean; Random Forest; Random Forest
+V2.1,V21-C-validation,validation,mean_of_3_windows,gradient_boosting,corrected_cutoff_plus_weekly_features,NA,NA,32.591969,true,Same B/C training and evaluation rows; window winners: 4-week mean; Gradient Boosting; Random Forest
+V2.1,V21-A-test,test,2026-07-01_to_2026-09-30,baseline_four_week_mean,V2_published_features,2208,92,30.946784,true,Error observed on an already examined quarter
+V2.1,V21-B-test,test,2026-07-01_to_2026-09-30,baseline_four_week_mean,corrected_cutoff_V2_features,2208,92,30.946784,true,Error observed on an already examined quarter
+V2.1,V21-C-test,test,2026-07-01_to_2026-09-30,gradient_boosting,corrected_cutoff_plus_weekly_features,2208,92,32.079391,false,Validation winner loses the re-examined quarter to the simple baseline

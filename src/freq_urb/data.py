@@ -8,11 +8,13 @@ from pathlib import Path
 from typing import Any
 
 from dateutil import tz
+import numpy as np
 import pandas as pd
 import requests
 
 SOCRATA_URL = "https://data.seattle.gov/resource/65db-xm6k.json"
 OPEN_METEO_URL = "https://archive-api.open-meteo.com/v1/archive"
+OPEN_METEO_UTC_URL = "https://archive-api.open-meteo.com/v1/archive"
 LATITUDE = 47.627415
 LONGITUDE = -122.32291
 
@@ -79,6 +81,34 @@ def download_weather(start_date: str, end_date: str, output_path: Path) -> pd.Da
     )
     frame["timestamp_local"] = pd.to_datetime(frame["timestamp_local"], errors="coerce")
     return frame.sort_values("timestamp_local").reset_index(drop=True)
+
+
+def download_weather_utc(start_date: str, end_date: str, output_path: Path) -> pd.DataFrame:
+    """Download the same archive with the API response explicitly in UTC."""
+
+    params = {
+        "latitude": LATITUDE,
+        "longitude": LONGITUDE,
+        "start_date": start_date,
+        "end_date": end_date,
+        "hourly": "temperature_2m,precipitation,wind_speed_10m",
+        "timezone": "UTC",
+    }
+    payload = _get_json(OPEN_METEO_UTC_URL, params)
+    output_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    hourly = payload.get("hourly", {})
+    frame = pd.DataFrame(hourly).rename(
+        columns={
+            "time": "timestamp_utc",
+            "temperature_2m": "temperature_c",
+            "precipitation": "precipitation_mm",
+            "wind_speed_10m": "wind_speed_kmh",
+        }
+    )
+    if frame.empty:
+        raise ValueError("The UTC weather API returned no hourly rows")
+    frame["timestamp_utc"] = pd.to_datetime(frame["timestamp_utc"], utc=True, errors="coerce")
+    return frame.sort_values("timestamp_utc").reset_index(drop=True)
 
 
 def save_normalized(counter: pd.DataFrame, weather: pd.DataFrame, output_path: Path) -> pd.DataFrame:
@@ -196,6 +226,28 @@ def normalize_weather_v2(raw_path: Path, timezone_name: str) -> pd.DataFrame:
     localized = localize_floating_timestamps(frame["timestamp_local_floating"], timezone_name)
     frame = pd.concat([frame.reset_index(drop=True), localized], axis=1)
     return frame.sort_values("timestamp_local_floating").reset_index(drop=True)
+
+
+def normalize_weather_utc_v2(raw_path: Path, timezone_name: str) -> pd.DataFrame:
+    """Normalize a weather response requested with ``timezone=UTC``."""
+
+    payload = json.loads(raw_path.read_text(encoding="utf-8"))
+    if payload.get("timezone") != "GMT" or payload.get("utc_offset_seconds") != 0:
+        raise ValueError("Expected an Open-Meteo response explicitly expressed in UTC")
+    hourly = payload.get("hourly", {})
+    frame = pd.DataFrame(hourly).rename(
+        columns={
+            "time": "timestamp_utc",
+            "temperature_2m": "temperature_c",
+            "precipitation": "precipitation_mm",
+            "wind_speed_10m": "wind_speed_kmh",
+        }
+    )
+    frame["timestamp_utc"] = pd.to_datetime(frame["timestamp_utc"], utc=True, errors="coerce")
+    frame["timestamp_local"] = frame["timestamp_utc"].dt.tz_convert(timezone_name)
+    frame["timestamp_local_floating"] = frame["timestamp_local"].dt.tz_localize(None)
+    frame["timestamp_status"] = np.where(frame["timestamp_utc"].notna(), "valid", "invalid_timestamp")
+    return frame.sort_values("timestamp_utc").reset_index(drop=True)
 
 
 def save_v2_normalized(

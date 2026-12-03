@@ -117,6 +117,32 @@ Les heures de pointe restent les plus difficiles, mais la moyenne sur quatre sem
 
 La [journée ordinaire du 21 août 2026](figures/v2/figure_01_ordinary_day.png) a une MAE de 24,448 pour la méthode retenue. La [journée difficile du 6 juillet 2026](figures/v2/figure_02_difficult_day.png) monte à 108,917, malgré la moyenne sur quatre semaines.
 
-## 8. Conclusion opérationnelle
+## 8. V2.1 — effet séparé des deux corrections
 
-À 18:00, la méthode conseillée est la moyenne du même créneau des quatre semaines précédentes : elle est plus stable, explicable et légèrement meilleure que la forêt sur les trois validations et le test ré-examiné. Sa erreur attendue sur le test est d'environ 30,95 passages détectés par heure, mais cette moyenne masque des erreurs nettement plus fortes autour des pointes et des jours atypiques. La décision raisonnable est de préparer des créneaux et des contrôles de capacité, pas de déduire une audience publicitaire sans visibilité, événements, profils de passants et inventaire média.
+La V2.1 compare trois bras : A est la V2 publiée ; B corrige uniquement la coupure d'entraînement ; C corrige cette coupure et donne aux modèles `baseline_last_week` et `baseline_four_week_mean` comme variables. Les hyperparamètres, la graine `42`, les trois fenêtres et la règle de sélection restent identiques.
+
+| Bras | Variables ML | Coupure d'entraînement | MAE moyenne validation | Gagnants par fenêtre | Méthode sélectionnée |
+| --- | --- | --- | ---: | --- | --- |
+| A | Variables V2 sans baselines hebdomadaires | Règle V2 par date cible | 34,356 pour la moyenne 4 semaines ; 36,662 pour la forêt | 4 semaines ; forêt ; forêt | Moyenne 4 semaines |
+| B | Variables V2 sans baselines hebdomadaires | Intervalle terminé au premier origin 18:00 | 34,356 pour la moyenne 4 semaines ; 36,473 pour la forêt | 4 semaines ; forêt ; forêt | Moyenne 4 semaines |
+| C | Variables V2 + deux baselines hebdomadaires | Même coupure que B | 32,592 pour Gradient Boosting | 4 semaines ; Gradient Boosting ; forêt | Gradient Boosting |
+
+| Bras | Méthode sélectionnée en validation | MAE de cette méthode sur le test ré-examiné | Meilleure méthode simple sur le même test |
+| --- | --- | ---: | ---: |
+| A | Moyenne 4 semaines | 30,947 | Moyenne 4 semaines : 30,947 |
+| B | Moyenne 4 semaines | 30,947 | Moyenne 4 semaines : 30,947 |
+| C | Gradient Boosting enrichi | 32,079 | Moyenne 4 semaines : 30,947 |
+
+Les différences B/C sont contrôlées : chaque fenêtre utilise les mêmes lignes d'entraînement pour B et C et les mêmes lignes d'évaluation. Le détail est dans [results/v2_1/abc_scores_by_window.csv](results/v2_1/abc_scores_by_window.csv), la sélection dans [results/v2_1/abc_selection_summary.csv](results/v2_1/abc_selection_summary.csv), et les effectifs de coupure dans [results/v2_1/window_cutoff_metadata.csv](results/v2_1/window_cutoff_metadata.csv).
+
+Les figures [validation A/B/C](figures/v2_1/figure_01_abc_validation.png), [test A/B/C](figures/v2_1/figure_02_abc_test.png) et [coupure d'entraînement](figures/v2_1/figure_03_training_cutoff.png) donnent la lecture visuelle du contrôle.
+
+Pour la première fenêtre commençant le 1er juillet 2025, le premier origin est le 30 juin à 18:00 PDT (`2025-07-01T01:00:00Z`). La règle A comptait 6 heures d'entraînement dont l'intervalle se terminait après cet origin ; B et C les excluent et admettent 12 435 lignes communes, dont le dernier intervalle se termine exactement à 18:00. Le même contrôle vaut pour les quatre fenêtres : les six heures 18:00–23:00 de la veille sont exclues par B/C.
+
+Sur le trimestre réexaminé `2026-07-01` à `2026-09-30`, la moyenne des quatre semaines reste la meilleure méthode avec une MAE de 30,947. Le Gradient Boosting C atteint 32,079, la Random Forest C 32,312 et la semaine précédente 38,703. Le Gradient Boosting est donc le gagnant statistique moyen de la validation C, mais il perd le trimestre suivant déjà inspecté ; recommander la règle simple pour sa maintenance et son interprétabilité est une décision métier distincte de la sélection statistique.
+
+La météo V2.1 est préparée depuis le snapshot Open-Meteo demandé explicitement en UTC, tandis que le snapshot local antérieur est conservé comme legacy. Aucune météo réalisée ne rentre dans les modèles finaux, car l'archive ne donne pas une heure d'émission de prévision antérieure à 18:00.
+
+## 9. Conclusion opérationnelle
+
+À 18:00, je recommanderais à une équipe métier la moyenne du même créneau des quatre semaines précédentes : elle gagne le trimestre réexaminé avec une erreur moyenne observée de 30,947 passages par heure, elle est lisible et elle n'a pas le coût de maintenance du Gradient Boosting. Je présenterais séparément le résultat statistique C : donner les baselines hebdomadaires aux modèles fait gagner le Gradient Boosting sur la moyenne des validations, mais pas sur le trimestre juillet-septembre 2026. Dans tous les cas, la MAE globale masque des erreurs plus fortes en pointe et sur les trois seules dates fériées observées ; la décision raisonnable reste de préparer des créneaux et des contrôles de capacité, pas de déduire une audience publicitaire.

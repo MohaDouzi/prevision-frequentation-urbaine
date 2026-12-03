@@ -25,7 +25,8 @@ Contrôles effectués : `2024-01-15 12:00` devient `20:00 UTC` en hiver ; `2024-
 - Point : latitude `47.627415`, longitude `-122.32291`, proche du Fremont Bridge.
 - Variables extraites : température à 2 m, précipitation, vitesse du vent à 10 m.
 - V1 : les variables météo historiques étaient retardées d'une heure dans le protocole initial.
-- V2 : les horaires valides sont joints sur `timestamp_utc` pour audit, mais aucune météo future n'entre dans les variables. L'archive ne donne pas une heure d'émission de prévision, donc on ne peut pas prouver que la météo du lendemain était connue à 18:00.
+- V2.1 : le snapshot [open_meteo_utc_2024-01-01_2026-09-30.json](../data/raw/open_meteo_utc_2024-01-01_2026-09-30.json) est demandé directement avec `timezone=UTC`, vérifié par `utc_offset_seconds=0` et joint sur `timestamp_utc`. Le snapshot antérieur [open_meteo_2024-01-01_2026-09-30.json](../data/raw/open_meteo_2024-01-01_2026-09-30.json) est conservé comme legacy pour la traçabilité, mais n'est plus utilisé pour l'alignement UTC.
+- Aucune météo future n'entre dans les modèles finaux. L'archive ne donne pas une heure d'émission de prévision, donc on ne peut pas prouver que la météo du lendemain était connue à 18:00.
 
 ## Calendrier
 

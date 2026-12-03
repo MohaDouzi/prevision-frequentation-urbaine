@@ -22,6 +22,8 @@ from freq_urb.config import (  # noqa: E402
     V2_CONFIG,
     V2_FIGURES,
     V2_RESULTS,
+    V21_FIGURES,
+    V21_RESULTS,
 )
 from freq_urb.data import load_normalized  # noqa: E402
 
@@ -327,9 +329,110 @@ def make_v2_figures() -> None:
         )
 
 
+def make_v21_figures() -> None:
+    """Plot the controlled A/B/C ablation and the cutoff correction."""
+
+    V21_FIGURES.mkdir(parents=True, exist_ok=True)
+    scores = pd.read_csv(V21_RESULTS / "abc_scores_by_window.csv")
+    validation = scores.loc[scores["split"].eq("validation")].copy()
+    validation = (
+        validation.groupby(["variant", "method"], as_index=False)["mae_bikes_per_hour"].mean()
+    )
+    methods = [
+        "baseline_last_week",
+        "baseline_four_week_mean",
+        "ridge",
+        "random_forest",
+        "gradient_boosting",
+    ]
+    variants = ["A", "B", "C"]
+    labels = {
+        "baseline_last_week": "Previous\nweek",
+        "baseline_four_week_mean": "4-week\nmean",
+        "ridge": "Ridge",
+        "random_forest": "Random\nForest",
+        "gradient_boosting": "Gradient\nBoosting",
+    }
+    fig, ax = plt.subplots(figsize=(11, 5.5))
+    positions = range(len(methods))
+    width = 0.25
+    colors = {"A": "#4c78a8", "B": "#f58518", "C": "#54a24b"}
+    for offset, variant in enumerate(variants):
+        values = [
+            validation.loc[
+                validation["variant"].eq(variant) & validation["method"].eq(method),
+                "mae_bikes_per_hour",
+            ].iloc[0]
+            for method in methods
+        ]
+        bars = ax.bar(
+            [position + (offset - 1) * width for position in positions],
+            values,
+            width,
+            label=f"{variant}: "
+            + {"A": "V2 publiée", "B": "coupure corrigée", "C": "coupure + baselines"}[variant],
+            color=colors[variant],
+        )
+        ax.bar_label(bars, fmt="%.1f", padding=2, fontsize=8)
+    ax.set_xticks(list(positions), [labels[method] for method in methods])
+    ax.set_title("V2.1 A/B/C — moyenne des MAE sur trois fenêtres de validation")
+    ax.set_xlabel("Méthode")
+    ax.set_ylabel("MAE (passages détectés par heure)")
+    ax.grid(axis="y", alpha=0.25)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(V21_FIGURES / "figure_01_abc_validation.png", dpi=180)
+    plt.close(fig)
+
+    test = scores.loc[scores["split"].eq("test")].copy()
+    fig, ax = plt.subplots(figsize=(11, 5.5))
+    for offset, variant in enumerate(variants):
+        values = [
+            test.loc[
+                test["variant"].eq(variant) & test["method"].eq(method),
+                "mae_bikes_per_hour",
+            ].iloc[0]
+            for method in methods
+        ]
+        bars = ax.bar(
+            [position + (offset - 1) * width for position in positions],
+            values,
+            width,
+            label=f"{variant}: "
+            + {"A": "V2 publiée", "B": "coupure corrigée", "C": "coupure + baselines"}[variant],
+            color=colors[variant],
+        )
+        ax.bar_label(bars, fmt="%.1f", padding=2, fontsize=8)
+    ax.set_xticks(list(positions), [labels[method] for method in methods])
+    ax.set_title("V2.1 A/B/C — trimestre juillet-septembre 2026 réexaminé")
+    ax.set_xlabel("Méthode")
+    ax.set_ylabel("MAE observée sur la période (passages par heure)")
+    ax.grid(axis="y", alpha=0.25)
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(V21_FIGURES / "figure_02_abc_test.png", dpi=180)
+    plt.close(fig)
+
+    metadata = pd.read_csv(V21_RESULTS / "window_cutoff_metadata.csv")
+    first = metadata.iloc[0]
+    fig, ax = plt.subplots(figsize=(7, 4.5))
+    bars = ax.bar(
+        ["A: règle par date", "B/C: origin 18:00"],
+        [first["n_train_late_after_origin_A"], 0],
+        color=["#e45756", "#54a24b"],
+    )
+    ax.bar_label(bars, fmt="%.0f", padding=3)
+    ax.set_title("Heures d'entraînement postérieures au premier origin\nFenêtre du 1er juillet 2025")
+    ax.set_ylabel("Observations non disponibles à 18:00")
+    ax.grid(axis="y", alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(V21_FIGURES / "figure_03_training_cutoff.png", dpi=180)
+    plt.close(fig)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--version", choices=["v1", "v2"], default="v2")
+    parser.add_argument("--version", choices=["v1", "v2", "v21"], default="v2")
     args = parser.parse_args()
     if args.version == "v1":
         FIGURES = V1_FIGURES
@@ -342,5 +445,7 @@ if __name__ == "__main__":
         figure_weekly_profile(raw)
         figure_model_mae(scores)
         print(f"example_day={figure_example_day(predictions, selected)}")
-    else:
+    elif args.version == "v2":
         make_v2_figures()
+    else:
+        make_v21_figures()

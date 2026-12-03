@@ -15,14 +15,17 @@ from .config import (
     RESULTS,
     V2_CONFIG,
     V2_RESULTS,
+    V21_CONFIG,
+    V21_RESULTS,
 )
 from .data import (
     download_counter,
     download_weather,
+    download_weather_utc,
     load_normalized,
     load_v2_normalized,
     normalize_counter_v2,
-    normalize_weather_v2,
+    normalize_weather_utc_v2,
     save_normalized,
     save_v2_normalized,
 )
@@ -34,7 +37,13 @@ from .evaluate import (
     validate_prediction_columns,
     validate_v2_prediction_columns,
 )
-from .features import FEATURE_COLUMNS, V2_FEATURE_COLUMNS, build_decision_features, build_features
+from .features import (
+    FEATURE_COLUMNS,
+    V2_FEATURE_COLUMNS,
+    V21_ENRICHED_FEATURE_COLUMNS,
+    build_decision_features,
+    build_features,
+)
 from .models import make_models
 
 
@@ -149,16 +158,16 @@ def ensure_v2_data(force_download: bool = False) -> Path:
 
     normalized_path = DATA_PROCESSED / "v2_modeling_table.csv.gz"
     counter_path = DATA_RAW / f"seattle_counter_{V2_CONFIG.data_start_date}_{V2_CONFIG.data_end_date}.json"
-    weather_path = DATA_RAW / f"open_meteo_{V2_CONFIG.data_start_date}_{V2_CONFIG.data_end_date}.json"
+    weather_path = DATA_RAW / f"open_meteo_utc_{V2_CONFIG.data_start_date}_{V2_CONFIG.data_end_date}.json"
     if normalized_path.exists() and not force_download:
         return normalized_path
     DATA_RAW.mkdir(parents=True, exist_ok=True)
     if force_download or not counter_path.exists():
         download_counter(V2_CONFIG.data_start_date, V2_CONFIG.data_end_date, counter_path)
     if force_download or not weather_path.exists():
-        download_weather(V2_CONFIG.data_start_date, V2_CONFIG.data_end_date, weather_path)
+        download_weather_utc(V2_CONFIG.data_start_date, V2_CONFIG.data_end_date, weather_path)
     counter = normalize_counter_v2(counter_path, V2_CONFIG.timezone)
-    weather = normalize_weather_v2(weather_path, V2_CONFIG.timezone)
+    weather = normalize_weather_utc_v2(weather_path, V2_CONFIG.timezone)
     save_v2_normalized(counter, weather, normalized_path)
     return normalized_path
 
@@ -339,6 +348,254 @@ def run_v2_experiment() -> tuple[pd.DataFrame, pd.DataFrame, str]:
         example = predictions.loc[predictions["split"].eq("test")].head(1)
     example.to_csv(V2_RESULTS / "feature_trace_tuesday_21h.csv", index=False, float_format="%.6f")
     return predictions, scores, selected
+
+
+def _v21_first_origin_utc(features: pd.DataFrame, date_start: str) -> pd.Timestamp:
+    rows = features.loc[features["target_date"].eq(date_start)]
+    if rows.empty:
+        raise ValueError(f"No target rows found for window start {date_start}")
+    return pd.to_datetime(rows["forecast_origin_utc"].iloc[0], utc=True)
+
+
+def training_rows_available_at_origin(
+    features: pd.DataFrame, origin_utc: pd.Timestamp
+) -> pd.DataFrame:
+    """Keep training targets whose measurement interval ended by the origin."""
+
+    end = pd.to_datetime(features["measurement_end_utc"], utc=True, errors="coerce")
+    return features.loc[end.le(pd.Timestamp(origin_utc).tz_convert("UTC"))].copy()
+
+
+def _v21_trace_columns() -> list[str]:
+    return [
+        "site",
+        "target_date",
+        "target_hour_local",
+        "target_timestamp_local",
+        "target_timestamp_utc",
+        "measurement_end_utc",
+        "forecast_origin_local",
+        "forecast_origin_utc",
+        "latest_count_source_local",
+        "baseline_last_week_source_local",
+        "baseline_four_week_source_local",
+        "observation",
+        "baseline_last_week",
+        "baseline_four_week_mean",
+        "ridge",
+        "random_forest",
+        "gradient_boosting",
+        "split",
+        "evaluation_window",
+        "variant",
+    ]
+
+
+def _format_v21_timestamps(frame: pd.DataFrame) -> pd.DataFrame:
+    output = frame.copy()
+    for column in [
+        "target_timestamp_local",
+        "target_timestamp_utc",
+        "measurement_end_utc",
+        "forecast_origin_local",
+        "forecast_origin_utc",
+        "latest_count_source_local",
+    ]:
+        output[column] = output[column].map(
+            lambda value: None if pd.isna(value) else pd.Timestamp(value).isoformat()
+        )
+    return output
+
+
+def _fit_v21_variant(
+    train_common: pd.DataFrame,
+    predict_common: pd.DataFrame,
+    feature_columns: list[str],
+    variant: str,
+) -> pd.DataFrame:
+    output = predict_common.copy()
+    models = make_models(V21_CONFIG.random_state)
+    for name, model in models.items():
+        model.fit(train_common[feature_columns], train_common["observation"])
+        output[name] = np.clip(model.predict(output[feature_columns]), 0, None)
+    output["variant"] = variant
+    return output
+
+
+def _v21_a_scores() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Load the immutable V2 scores as the A arm of the ablation."""
+
+    window_scores = pd.read_csv(V2_RESULTS / "validation_window_scores.csv")
+    window_scores.insert(0, "variant", "A")
+    test_scores = pd.read_csv(V2_RESULTS / "score_table.csv")
+    test_scores = test_scores.loc[test_scores["split"].eq("test")].copy()
+    test_scores = test_scores.rename(
+        columns={
+            "method": "method",
+            "n_common_slots": "n_common_slots",
+            "n_common_dates": "n_common_dates",
+        }
+    )
+    test_scores["variant"] = "A"
+    test_scores["evaluation_window"] = V21_CONFIG.test_name
+    test_scores = test_scores[
+        [
+            "variant",
+            "split",
+            "evaluation_window",
+            "method",
+            "n_common_slots",
+            "n_common_dates",
+            "mae_bikes_per_hour",
+            "gain_vs_last_week_pct",
+            "gain_vs_four_week_pct",
+        ]
+    ]
+    return window_scores, test_scores
+
+
+def run_v21_experiment() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Run V2.1 A/B/C with a controlled training cutoff and feature ablation."""
+
+    V21_RESULTS.mkdir(parents=True, exist_ok=True)
+    normalized = load_v2_normalized(ensure_v2_data(), V2_CONFIG.timezone)
+    features = build_decision_features(normalized, V2_CONFIG)
+    dates = _v2_dates(features)
+    base_columns = list(V2_FEATURE_COLUMNS)
+    enriched_columns = list(V21_ENRICHED_FEATURE_COLUMNS)
+    v21_predictions: list[pd.DataFrame] = []
+    metadata: list[dict[str, object]] = []
+    score_frames: list[pd.DataFrame] = []
+    coverage_rows: list[dict[str, object]] = []
+
+    windows = list(V21_CONFIG.validation_windows) + [
+        (V21_CONFIG.test_name, V21_CONFIG.test_start, V21_CONFIG.test_end)
+    ]
+    for window_name, start_date, end_date in windows:
+        origin_utc = _v21_first_origin_utc(features, start_date)
+        origin_local = origin_utc.tz_convert(V21_CONFIG.timezone)
+        train_date_rule = features.loc[dates < pd.Timestamp(start_date).date()]
+        train_cut = training_rows_available_at_origin(features, origin_utc)
+        train_a_late = train_date_rule.loc[
+            pd.to_datetime(train_date_rule["measurement_end_utc"], utc=True) > origin_utc
+        ]
+        train_common = train_cut.dropna(subset=["observation", *enriched_columns]).copy()
+        eval_common = features.loc[
+            dates.between(pd.Timestamp(start_date).date(), pd.Timestamp(end_date).date())
+        ].dropna(subset=["observation", *enriched_columns]).copy()
+        split = "test" if window_name == V21_CONFIG.test_name else "validation"
+        eval_common["split"] = split
+        eval_common["evaluation_window"] = window_name
+        eval_all = features.loc[
+            dates.between(pd.Timestamp(start_date).date(), pd.Timestamp(end_date).date())
+        ].dropna(subset=["observation"])
+        coverage_definitions = {
+            "baseline_last_week": ["baseline_last_week"],
+            "baseline_four_week_mean": ["baseline_four_week_mean"],
+            "B_ridge": base_columns,
+            "B_random_forest": base_columns,
+            "B_gradient_boosting": base_columns,
+            "C_ridge": enriched_columns,
+            "C_random_forest": enriched_columns,
+            "C_gradient_boosting": enriched_columns,
+        }
+        for method, columns in coverage_definitions.items():
+            available = eval_all.dropna(subset=columns)
+            coverage_rows.append(
+                {
+                    "variant": method[0] if method.startswith(("B_", "C_")) else "baseline",
+                    "split": split,
+                    "evaluation_window": window_name,
+                    "method": method.removeprefix("B_").removeprefix("C_"),
+                    "n_observed_slots": len(eval_all),
+                    "n_available_slots": len(available),
+                    "n_available_dates": available["target_date"].nunique(),
+                }
+            )
+        for variant, columns in [("B", base_columns), ("C", enriched_columns)]:
+            predictions = _fit_v21_variant(train_common, eval_common, columns, variant)
+            v21_predictions.append(predictions)
+            scored = build_score_table_v2(predictions, split)
+            scored.insert(0, "variant", variant)
+            scored.insert(2, "evaluation_window", window_name)
+            score_frames.append(scored)
+        max_train_end = pd.to_datetime(train_common["measurement_end_utc"], utc=True).max()
+        metadata.append(
+            {
+                "window": window_name,
+                "split": split,
+                "first_forecast_origin_local": origin_local.isoformat(),
+                "first_forecast_origin_utc": origin_utc.isoformat(),
+                "n_train_date_rule_A": len(train_date_rule),
+                "n_train_late_after_origin_A": len(train_a_late),
+                "n_train_available_cutoff_B_C": len(train_common),
+                "last_admitted_interval_end_utc_B_C": max_train_end.isoformat(),
+                "last_admitted_interval_end_local_B_C": max_train_end.tz_convert(
+                    V21_CONFIG.timezone
+                ).isoformat(),
+                "n_eval_common_B_C": len(eval_common),
+                "n_eval_dates_common_B_C": eval_common["target_date"].nunique(),
+                "same_train_rows_B_C": True,
+                "same_eval_rows_B_C": True,
+            }
+        )
+
+    bc_predictions = pd.concat(v21_predictions, ignore_index=True, sort=False)
+    bc_predictions = _format_v21_timestamps(bc_predictions)
+    bc_predictions = bc_predictions[_v21_trace_columns()]
+    bc_predictions.to_csv(
+        V21_RESULTS / "predictions_bc.csv.gz",
+        index=False,
+        compression={"method": "gzip", "mtime": 0},
+        float_format="%.6f",
+    )
+
+    a_window_scores, a_test_scores = _v21_a_scores()
+    bc_scores = pd.concat(score_frames, ignore_index=True)
+    all_scores = pd.concat([a_window_scores, bc_scores, a_test_scores], ignore_index=True)
+    all_scores.to_csv(V21_RESULTS / "abc_scores_by_window.csv", index=False, float_format="%.6f")
+
+    selection_rows = []
+    for variant in ["A", "B", "C"]:
+        validation = all_scores.loc[
+            all_scores["variant"].eq(variant) & all_scores["split"].eq("validation")
+        ]
+        summary = (
+            validation.groupby("method", as_index=False)
+            .agg(
+                mean_window_mae=("mae_bikes_per_hour", "mean"),
+                min_window_mae=("mae_bikes_per_hour", "min"),
+                max_window_mae=("mae_bikes_per_hour", "max"),
+                n_windows=("evaluation_window", "nunique"),
+            )
+            .sort_values("mean_window_mae")
+        )
+        winner_by_window = validation.loc[
+            validation.groupby("evaluation_window")["mae_bikes_per_hour"].idxmin()
+        ][["evaluation_window", "method", "mae_bikes_per_hour"]].rename(
+            columns={"method": "window_winner", "mae_bikes_per_hour": "winner_mae"}
+        )
+        summary.insert(0, "variant", variant)
+        summary["selected_by_mean"] = summary["method"].eq(summary.iloc[0]["method"])
+        summary["window_winners"] = ", ".join(
+            f"{row.evaluation_window}:{row.window_winner}" for row in winner_by_window.itertuples()
+        )
+        selection_rows.append(summary)
+    selection = pd.concat(selection_rows, ignore_index=True)
+    selection.to_csv(V21_RESULTS / "abc_selection_summary.csv", index=False, float_format="%.6f")
+
+    metadata_frame = pd.DataFrame(metadata)
+    metadata_frame.to_csv(V21_RESULTS / "window_cutoff_metadata.csv", index=False)
+    pd.DataFrame(coverage_rows).to_csv(
+        V21_RESULTS / "coverage_by_method.csv", index=False
+    )
+    (V21_RESULTS / "README.txt").write_text(
+        "A = published V2; B = corrected training cutoff with V2 features; "
+        "C = corrected cutoff plus weekly baseline features. B and C use identical "
+        "training and evaluation rows in each window.\n",
+        encoding="utf-8",
+    )
+    return bc_predictions, all_scores, selection
 
 
 if __name__ == "__main__":

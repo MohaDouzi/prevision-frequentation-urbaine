@@ -46,6 +46,15 @@ V2_FEATURE_COLUMNS = [
     "count_recent_mean_24h",
 ]
 
+# V2.1 C gives the ML models exactly the two weekly references that are
+# already available to the autonomous baseline methods. V2 and V2.1 B keep
+# the historical feature set unchanged for the controlled ablation.
+V21_BASE_FEATURE_COLUMNS = list(V2_FEATURE_COLUMNS)
+V21_ENRICHED_FEATURE_COLUMNS = V21_BASE_FEATURE_COLUMNS + [
+    "baseline_last_week",
+    "baseline_four_week_mean",
+]
+
 
 def build_features(frame: pd.DataFrame) -> pd.DataFrame:
     """Create features known at the beginning of each local hourly slot.

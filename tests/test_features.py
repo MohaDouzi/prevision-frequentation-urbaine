@@ -8,6 +8,7 @@ from freq_urb.features import (
     build_decision_features,
     build_features,
 )
+from freq_urb.pipeline import training_rows_available_at_origin
 
 
 def make_hourly_frame(rows: int = 220) -> pd.DataFrame:
@@ -88,3 +89,19 @@ def test_v2_features_are_frozen_at_monday_18_for_tuesday_21():
     )
     assert row_a["forecast_origin_local"].isoformat() == "2026-07-13T18:00:00-07:00"
     assert row_a["latest_count_source_local"].isoformat() == "2026-07-13T17:00:00-07:00"
+
+
+def test_training_cutoff_accepts_interval_ending_at_18_not_at_19():
+    origin = pd.Timestamp("2026-06-30 18:00:00+00:00")
+    features = pd.DataFrame(
+        {
+            "measurement_end_utc": [
+                pd.Timestamp("2026-06-30 18:00:00+00:00"),
+                pd.Timestamp("2026-06-30 19:00:00+00:00"),
+            ],
+            "observation": [1.0, 2.0],
+        }
+    )
+    admitted = training_rows_available_at_origin(features, origin)
+    assert len(admitted) == 1
+    assert admitted.iloc[0]["measurement_end_utc"] == origin
