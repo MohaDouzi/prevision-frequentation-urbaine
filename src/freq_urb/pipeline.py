@@ -589,12 +589,14 @@ def run_v21_experiment() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     pd.DataFrame(coverage_rows).to_csv(
         V21_RESULTS / "coverage_by_method.csv", index=False
     )
-    (V21_RESULTS / "README.txt").write_text(
-        "A = published V2; B = corrected training cutoff with V2 features; "
-        "C = corrected cutoff plus weekly baseline features. B and C use identical "
-        "training and evaluation rows in each window.\n",
-        encoding="utf-8",
-    )
+    readme_path = V21_RESULTS / "README.txt"
+    if not readme_path.exists():
+        readme_path.write_text(
+            "A = published V2; B = corrected training cutoff with V2 features; "
+            "C = corrected cutoff plus weekly baseline features. B and C use identical "
+            "training and evaluation rows in each window.\n",
+            encoding="utf-8",
+        )
     return bc_predictions, all_scores, selection
 
 
