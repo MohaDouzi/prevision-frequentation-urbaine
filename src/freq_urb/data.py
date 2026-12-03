@@ -96,7 +96,7 @@ def save_normalized(counter: pd.DataFrame, weather: pd.DataFrame, output_path: P
     ]
     frame = frame[columns].sort_values("timestamp_local").reset_index(drop=True)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    frame.to_csv(output_path, index=False, compression="gzip")
+    frame.to_csv(output_path, index=False, compression={"method": "gzip", "mtime": 0})
     return frame
 
 

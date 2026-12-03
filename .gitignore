@@ -13,3 +13,4 @@ build/
 # Local experiment outputs; the published snapshots/results are tracked explicitly.
 data/raw/*.tmp
 data/processed/*.tmp
+data/processed/freq_urb.sqlite

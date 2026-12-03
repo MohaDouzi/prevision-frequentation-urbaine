@@ -86,7 +86,12 @@ def run_experiment() -> tuple[pd.DataFrame, pd.DataFrame, str]:
     scores["comparison_note"] = "Same complete slots for all rows in a split; no retraining on validation/test."
 
     RESULTS.mkdir(parents=True, exist_ok=True)
-    predictions.to_csv(RESULTS / "predictions_final.csv.gz", index=False, compression="gzip", float_format="%.6f")
+    predictions.to_csv(
+        RESULTS / "predictions_final.csv.gz",
+        index=False,
+        compression={"method": "gzip", "mtime": 0},
+        float_format="%.6f",
+    )
     scores.to_csv(RESULTS / "score_table.csv", index=False, float_format="%.6f")
     by_hour = build_by_hour_table(predictions, "test", selected)
     by_hour.to_csv(RESULTS / "score_by_hour_test.csv", index=False, float_format="%.6f")
