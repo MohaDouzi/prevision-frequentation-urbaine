@@ -6,7 +6,7 @@ Projet personnel de data science, publié pour être audité par un tiers. Il n'
 
 La cible est le nombre de vélos détectés pendant un créneau horaire par le compteur combiné du Fremont Bridge à Seattle. Ce compteur utilise des boucles inductives sur les cheminements piétons/vélos : il compte des passages détectés, pas des personnes uniques, des regards vers une publicité ou une exposition publicitaire.
 
-La référence est la valeur du même créneau local sept jours plus tôt. Les données couvrent le 1er janvier 2024 au 30 septembre 2026 ; le découpage final est temporel : entraînement jusqu'au 31 décembre 2025, validation du 1er janvier au 30 juin 2026, test du 1er juillet au 30 septembre 2026.
+La référence est la valeur du même créneau local sept jours plus tôt. Les données couvrent le 1er janvier 2024 au 30 septembre 2026 ; le découpage final est temporel : entraînement jusqu'au 31 décembre 2025, validation du 1er janvier au 30 juin 2026, test du 1er juillet au 30 septembre 2026 (`2026-07-01` à `2026-09-30`).
 
 | Split | Baseline MAE | Random Forest MAE | Gain relatif | Créneaux comparés |
 | --- | ---: | ---: | ---: | ---: |

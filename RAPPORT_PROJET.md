@@ -30,7 +30,7 @@ La construction de variables est conçue pour prévoir le créneau `t` sans lire
 
 La référence publiée est la valeur à `t-168h`, c'est-à-dire le même jour et la même heure locale de la semaine précédente. Cette règle est exigeante parce qu'elle respecte immédiatement le calendrier hebdomadaire et les habitudes de déplacement ; elle échoue lors d'un jour férié, d'un événement, d'une rupture de série ou d'un changement météo marqué par rapport à la semaine précédente.
 
-Une validation aléatoire mélangerait des créneaux voisins et ferait entrer des régimes futurs dans l'apprentissage. Le protocole est donc chronologique : train jusqu'au 31 décembre 2025, validation du 1er janvier au 30 juin 2026, test final du 1er juillet au 30 septembre 2026.
+Une validation aléatoire mélangerait des créneaux voisins et ferait entrer des régimes futurs dans l'apprentissage. Le protocole est donc chronologique : train jusqu'au 31 décembre 2025, validation du 1er janvier au 30 juin 2026, test final du 1er juillet au 30 septembre 2026 (`2026-07-01` à `2026-09-30`).
 
 ## 4. Expériences
 
