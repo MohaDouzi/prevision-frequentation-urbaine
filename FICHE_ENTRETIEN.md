@@ -2,7 +2,7 @@
 
 ## Fil conducteur de cinq minutes
 
-Je commence par la question métier et je définis précisément la cible : ici, des vélos détectés par heure sur un compteur public, pas des personnes exposées à une publicité. Je montre ensuite la baseline de la semaine précédente et le découpage chronologique, puis je compare Ridge, Random Forest et Gradient Boosting sur la validation avant de verrouiller le test. Je termine par le gain de 20,02 % sur 2 208 créneaux identiques, la journée du 4 juillet où le modèle perd contre la baseline, et les informations manquantes avant toute décision média.
+Je commence par la question métier et je définis précisément la cible : ici, des vélos détectés par heure sur un compteur public, pas des personnes exposées à une publicité. Je montre ensuite la baseline de la semaine précédente et le découpage chronologique, puis je compare Ridge, Random Forest et Gradient Boosting sur la validation avant de verrouiller le test final du 2026-07-01 au 2026-09-30. Je termine par le gain de 20,02 % sur 2 208 créneaux identiques, la journée du 4 juillet où le modèle perd contre la baseline, et les informations manquantes avant toute décision média.
 
 ## Questions probables et réponses orales
 
