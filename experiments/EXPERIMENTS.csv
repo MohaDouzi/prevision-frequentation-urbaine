@@ -1,0 +1,5 @@
+experiment_id,model,features,validation_rule,validation_mae_bikes_per_hour,test_mae_bikes_per_hour,test_relative_gain_vs_baseline_pct,selected,status,note
+E0,baseline_last_week,lag_168_only,chronological split; same complete slots,43.718959,38.702899,0.000000,false,reference,Same local slot seven days earlier.
+E1,ridge,calendar lags rolling weather_lagged,chronological split; same complete slots,37.575115,39.097249,-1.018916,false,evaluated,Ridge alpha=10 with standardized features.
+E2,random_forest,calendar lags rolling weather_lagged,chronological split; same complete slots,26.880373,30.954499,20.020205,true,selected,200 trees; max_depth=20; min_samples_leaf=2; random_state=42.
+E3,gradient_boosting,calendar lags rolling weather_lagged,chronological split; same complete slots,30.446863,33.473434,13.511816,false,evaluated,250 estimators; learning_rate=0.04; max_depth=3; Huber loss.

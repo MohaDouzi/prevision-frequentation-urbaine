@@ -1,0 +1,15 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+.DS_Store
+
+# Local experiment outputs; the published snapshots/results are tracked explicitly.
+data/raw/*.tmp
+data/processed/*.tmp
