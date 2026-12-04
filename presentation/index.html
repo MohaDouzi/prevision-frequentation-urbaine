@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Prévision de fréquentation urbaine — présentation</title>
+  <style>
+    :root{--ink:#17202a;--muted:#607080;--bg:#f4f7fb;--card:#fff;--line:#dbe4ee;--blue:#2764a5;--green:#16835b;--orange:#c86d1b;--red:#b64343}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
+    header{background:linear-gradient(135deg,#102a43,#2764a5);color:white;padding:42px max(24px,calc((100% - 1180px)/2)) 34px}
+    header h1{margin:0 0 8px;font-size:clamp(28px,4vw,48px);line-height:1.05} header p{max-width:850px;margin:10px 0;color:#e5eff9;font-size:18px}
+    .wrap{max-width:1180px;margin:0 auto;padding:24px}
+    nav{position:sticky;top:0;z-index:2;background:rgba(244,247,251,.94);backdrop-filter:blur(8px);padding:12px 0;border-bottom:1px solid var(--line);display:flex;gap:8px;flex-wrap:wrap}
+    nav button{border:1px solid var(--line);background:white;border-radius:999px;padding:8px 14px;cursor:pointer;color:var(--blue);font-weight:650} nav button.active{background:var(--blue);color:white;border-color:var(--blue)}
+    section{display:none;padding:26px 0} section.active{display:block} h2{font-size:30px;margin:0 0 10px} h3{margin-top:26px;color:var(--blue)} .lead{font-size:20px;max-width:900px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 4px 16px rgba(27,58,87,.05)}
+    .kpi{font-size:30px;font-weight:800;color:var(--blue);display:block}.label{color:var(--muted);font-size:14px}.tag{display:inline-block;border-radius:999px;padding:3px 9px;font-size:13px;font-weight:700;background:#e8f1fb;color:var(--blue)}
+    .flow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;align-items:stretch}.flow .card{position:relative}.flow .card:not(:last-child)::after{content:'→';position:absolute;right:-20px;top:38%;color:var(--blue);font-size:25px;font-weight:800}.flow strong{display:block;color:var(--blue);margin-bottom:5px}
+    table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}th{background:#eaf1f8;color:#24415d}tr:last-child td{border-bottom:0}.num{text-align:right;font-variant-numeric:tabular-nums}
+    .callout{border-left:5px solid var(--green);background:#eaf8f1;padding:14px 18px;border-radius:8px;margin:16px 0}.warning{border-left-color:var(--orange);background:#fff5e8}.danger{border-left-color:var(--red);background:#fff0f0}
+    code{background:#edf1f5;border-radius:5px;padding:2px 5px} pre{background:#162433;color:#eef6ff;padding:16px;border-radius:10px;overflow:auto} a{color:var(--blue);font-weight:650}
+    .model{border-top:4px solid var(--blue)} .model.rf{border-color:var(--green)} .model.gb{border-color:var(--orange)} .model.ridge{border-color:#7a58a6}
+    .small{color:var(--muted);font-size:14px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
+    @media(max-width:800px){.flow{grid-template-columns:1fr}.flow .card:not(:last-child)::after{content:'↓';right:48%;top:auto;bottom:-27px}.flow .card{margin-bottom:18px}}
+  </style>
+</head>
+<body>
+<header><div class="wrap">
+  <span class="tag">Projet personnel · V2.1</span>
+  <h1>Prévoir les passages du lendemain</h1>
+  <p>À 18 h, heure locale de Seattle, prévoir heure par heure les vélos détectés le lendemain sur le Fremont Bridge.</p>
+  <p><strong>Conclusion :</strong> le Gradient Boosting enrichi gagne la validation moyenne, mais la moyenne du même créneau sur les quatre semaines précédentes gagne le trimestre réexaminé et reste la recommandation métier.</p>
+</div></header>
+<main class="wrap">
+  <nav aria-label="Sections">
+    <button class="active" data-tab="resume">À retenir</button><button data-tab="donnees">Données</button><button data-tab="variables">Variables</button><button data-tab="modeles">Modèles</button><button data-tab="resultats">Résultats</button><button data-tab="trace">Exemple traçable</button>
+  </nav>
+
+  <section id="resume" class="active">
+    <h2>À retenir en une minute</h2>
+    <p class="lead">Le capteur ne mesure pas une audience publicitaire. Il mesure un nombre de vélos détectés par heure. Le projet teste si un modèle apporte quelque chose à une règle simple, dans un scénario où la décision est prise la veille à 18 h.</p>
+    <div class="grid">
+      <div class="card"><span class="kpi">18 h</span><span class="label">Origine de prévision locale</span><p>Tout le lendemain partage le même <code>forecast_origin</code>.</p></div>
+      <div class="card"><span class="kpi">32,592</span><span class="label">MAE moyenne · Gradient Boosting C</span><p>Gagnant statistique sur les trois validations.</p></div>
+      <div class="card"><span class="kpi">30,947</span><span class="label">MAE test · moyenne 4 semaines</span><p>Meilleure sur le trimestre juillet-septembre 2026.</p></div>
+      <div class="card"><span class="kpi">12</span><span class="label">Tests automatisés</span><p>Fuseaux, fuite future, coupure, scores et artefacts.</p></div>
+    </div>
+    <div class="callout"><strong>Phrase à dire :</strong> « Je ne prédis pas combien de personnes voient une publicité ; je prédis combien de passages de vélos le compteur enregistrera, avec uniquement ce qui est connu à 18 h. »</div>
+    <div class="flow">
+      <div class="card"><strong>1 · Compteur</strong>Passages horaires Seattle</div><div class="card"><strong>2 · Temps</strong>Local → UTC</div><div class="card"><strong>3 · Origine</strong>D-1 à 18 h</div><div class="card"><strong>4 · Modèles</strong>A/B/C contrôlés</div><div class="card"><strong>5 · Score</strong>MAE en passages/h</div>
+    </div>
+  </section>
+
+  <section id="donnees">
+    <h2>Les données, simplement</h2>
+    <div class="callout"><strong>Snapshot = copie figée.</strong> Un snapshot est la réponse JSON téléchargée à une date donnée. Son empreinte SHA-256 est une sorte d’empreinte digitale du fichier : si le producteur modifie une ligne, l’empreinte change. Elle sert à vérifier que l’on travaille sur exactement la même copie.</div>
+    <table><thead><tr><th>Source</th><th>Ce qu’elle contient</th><th>Fichier à montrer</th><th>Utilisation finale</th></tr></thead><tbody>
+      <tr><td>City of Seattle</td><td>Nombre de vélos détectés pendant chaque heure au Fremont Bridge.</td><td><code>data/raw/seattle_counter_...json</code></td><td>Cible et historique du compteur.</td></tr>
+      <tr><td>Open-Meteo UTC</td><td>Température, précipitation, vent sur des heures historiques.</td><td><code>data/raw/open_meteo_utc_...json</code></td><td>Jointure contrôlée, mais météo exclue des modèles finaux car aucune heure d’émission de prévision n’est disponible.</td></tr>
+      <tr><td>Calendrier US</td><td>Jours fériés générés par <code>holidays==0.60</code>.</td><td><code>src/freq_urb/features.py</code></td><td>Variable connue avant 18 h.</td></tr>
+    </tbody></table>
+    <h3>Préparation en 5 étapes</h3>
+    <ol><li>Lire les réponses JSON brutes.</li><li>Interpréter les dates Seattle comme des heures locales sans offset.</li><li>Convertir uniquement les heures locales non ambiguës en UTC ; ne pas inventer les heures DST.</li><li>Associer à chaque heure une fin d’intervalle : 17 h–18 h se termine à 18 h.</li><li>Construire les variables depuis les observations disponibles avant l’origine.</li></ol>
+    <div class="callout warning"><strong>Rôle de SQLite :</strong> SQLite sert uniquement à matérialiser une table d’audit via <code>scripts/prepare_data.py</code> et <code>sql/build_features.sql</code>. Les modèles V2.1 travaillent ensuite avec pandas ; SQLite n’est pas présenté comme un moteur de production.</div>
+    <p><a href="https://github.com/MohaDouzi/prevision-frequentation-urbaine/blob/ade12877b7815c51108546dfc905fd4951a8b32a/sources/SOURCES.md" target="_blank">Ouvrir le manifeste des sources sur GitHub</a> · <a href="https://data.seattle.gov/api/views/65db-xm6k" target="_blank">Métadonnées officielles Seattle</a></p>
+  </section>
+
+  <section id="variables">
+    <h2>Les variables finales V2.1</h2>
+    <div class="callout danger"><strong>Attention :</strong> la liste V1 contenait <code>lag_24</code>, <code>lag_168</code>, météo retardée et moyenne glissante construite au début de chaque heure. Elle est conservée pour l’historique, mais ce n’est pas la liste des modèles finaux V2.1.</div>
+    <table><thead><tr><th>Famille</th><th>Variable</th><th>Signification orale</th><th>Disponible à 18 h ?</th></tr></thead><tbody>
+      <tr><td>Calendrier</td><td><code>target_hour_sin/cos</code></td><td>L’heure cible, encodée cycliquement pour que 23 h et 0 h soient proches.</td><td>Oui, la veille.</td></tr>
+      <tr><td>Calendrier</td><td><code>target_dow_sin/cos</code></td><td>Le jour de la semaine cible.</td><td>Oui, la veille.</td></tr>
+      <tr><td>Calendrier</td><td><code>is_weekend</code>, <code>is_holiday</code>, <code>target_month_sin/cos</code></td><td>Week-end, jour férié et saisonnalité mensuelle.</td><td>Oui, la veille.</td></tr>
+      <tr><td>Historique récent</td><td><code>count_last_completed</code></td><td>Dernier comptage terminé : 17 h–18 h pour une origine à 18 h.</td><td>Oui à 18 h.</td></tr>
+      <tr><td>Historique récent</td><td><code>count_recent_mean_6h</code></td><td>Moyenne des six dernières heures terminées.</td><td>Oui à 18 h.</td></tr>
+      <tr><td>Historique récent</td><td><code>count_recent_mean_24h</code></td><td>Moyenne des vingt-quatre dernières heures terminées.</td><td>Oui à 18 h.</td></tr>
+      <tr><td>Baseline C</td><td><code>baseline_last_week</code></td><td>Le même créneau local sept jours auparavant.</td><td>Oui, passé connu.</td></tr>
+      <tr><td>Baseline C</td><td><code>baseline_four_week_mean</code></td><td>La moyenne des quatre mêmes créneaux à -7, -14, -21 et -28 jours.</td><td>Oui, si les quatre existent.</td></tr>
+    </tbody></table>
+    <p class="small">B utilise les 11 premières variables. C utilise les 11 premières plus les deux variables hebdomadaires. Les baselines restent aussi calculées comme méthodes autonomes.</p>
+  </section>
+
+  <section id="modeles">
+    <h2>Les modèles</h2>
+    <div class="two">
+      <div class="card model ridge"><h3>Ridge</h3><p>Relation additive et régularisée.</p><ul><li><code>StandardScaler</code></li><li><code>alpha=10</code></li></ul><p><strong>À dire :</strong> alpha 10 réduit les coefficients trop grands ; c’est un choix fixé et documenté, pas une valeur prouvée optimale.</p></div>
+      <div class="card model rf"><h3>Random Forest</h3><p>Moyenne de 200 arbres construits séparément.</p><ul><li><code>n_estimators=200</code></li><li><code>max_depth=20</code></li><li><code>min_samples_leaf=2</code></li><li><code>random_state=42</code></li></ul><p><strong>À dire :</strong> max_depth 20 ne signifie pas 20 questions fixes ; les seuils et variables sont appris automatiquement.</p></div>
+      <div class="card model gb"><h3>Gradient Boosting</h3><p>Arbres successifs qui corrigent progressivement les résidus.</p><ul><li><code>n_estimators=250</code></li><li><code>learning_rate=0.04</code></li><li><code>max_depth=3</code></li><li><code>min_samples_leaf=5</code></li><li><code>loss='huber'</code></li></ul><p><strong>Huber :</strong> perte quadratique pour les petites erreurs, mais comportement plus proche de l’erreur absolue pour les grosses erreurs ; elle limite l’influence d’un pic atypique.</p></div>
+    </div>
+    <div class="callout"><strong>Random Forest vs Gradient Boosting :</strong> la forêt moyenne des arbres indépendants ; le boosting ajoute les arbres l’un après l’autre pour corriger les erreurs précédentes.</div>
+  </section>
+
+  <section id="resultats">
+    <h2>Résultats à présenter</h2>
+    <table><thead><tr><th>Bras</th><th>Validation moyenne</th><th>Gagnants par fenêtre</th><th>Test réexaminé</th><th>Conclusion</th></tr></thead><tbody>
+      <tr><td>A · V2 publiée</td><td>34,356 · moyenne 4 semaines</td><td>4 semaines ; Random Forest ; Random Forest</td><td>30,947 · moyenne 4 semaines</td><td>Baseline simple sélectionnée.</td></tr>
+      <tr><td>B · coupure corrigée</td><td>34,356 · moyenne 4 semaines</td><td>4 semaines ; Random Forest ; Random Forest</td><td>30,947 · moyenne 4 semaines</td><td>Les 6 heures tardives sont retirées.</td></tr>
+      <tr><td>C · coupure + variables hebdo</td><td>32,592 · Gradient Boosting</td><td>4 semaines ; Gradient Boosting ; Random Forest</td><td>32,079 · Gradient Boosting</td><td>Le ML gagne la validation, pas le trimestre réexaminé.</td></tr>
+    </tbody></table>
+    <div class="grid" style="margin-top:16px"><div class="card"><span class="kpi">30,947</span><span class="label">MAE moyenne observée sur juillet-septembre 2026</span><p>Règle des quatre semaines.</p></div><div class="card"><span class="kpi">32,079</span><span class="label">MAE moyenne observée sur la même période</span><p>Gradient Boosting C.</p></div><div class="card"><span class="kpi">2 208</span><span class="label">Créneaux et 92 dates</span><p>Comparaison test commune.</p></div></div>
+    <div class="callout"><strong>Nuance :</strong> la MAE est une erreur moyenne observée sur cette période. Elle peut être beaucoup plus élevée en heure de pointe ; le trimestre ne contient que trois dates fériées et a déjà été examiné.</div>
+    <p><a href="https://github.com/MohaDouzi/prevision-frequentation-urbaine/blob/ade12877b7815c51108546dfc905fd4951a8b32a/results/v2_1/abc_scores_by_window.csv" target="_blank">Ouvrir le tableau A/B/C complet sur GitHub</a> · <a href="https://github.com/MohaDouzi/prevision-frequentation-urbaine/blob/ade12877b7815c51108546dfc905fd4951a8b32a/figures/v2_1/figure_02_abc_test.png" target="_blank">Ouvrir la figure A/B/C test</a></p>
+  </section>
+
+  <section id="trace">
+    <h2>Exemple traçable : mardi 14 juillet à 21 h</h2>
+    <p class="lead">Cette ligne permet de suivre une prévision depuis les comptages historiques jusqu’à l’observation finale.</p>
+    <table><thead><tr><th>Élément</th><th>Valeur</th><th>Interprétation</th></tr></thead><tbody>
+      <tr><td>Cible</td><td>2026-07-14 21:00 PDT</td><td>Heure que l’on veut prévoir.</td></tr>
+      <tr><td>Origine</td><td>2026-07-13 18:00 PDT</td><td>Moment où la décision est préparée.</td></tr>
+      <tr><td>Dernier comptage utilisable</td><td>2026-07-13 17:00 · 738</td><td>L’intervalle 17 h–18 h est terminé à l’origine.</td></tr>
+      <tr><td>Moyenne récente 6 h</td><td>360,667</td><td>Historique disponible avant 18 h.</td></tr>
+      <tr><td>Moyenne récente 24 h</td><td>199,792</td><td>Historique disponible avant 18 h.</td></tr>
+      <tr><td>Semaine précédente</td><td>158</td><td>Mardi 7 juillet à 21 h local.</td></tr>
+      <tr><td>Quatre semaines</td><td>152,5</td><td>7, 30, 23 et 16 juin à 21 h local.</td></tr>
+      <tr><td>Observation finale</td><td>154</td><td>Valeur réellement enregistrée.</td></tr>
+    </tbody></table>
+    <div class="callout"><strong>Phrase à dire :</strong> « Pour cette ligne, toutes les variables utilisées étaient disponibles lundi à 18 h ; l’observation 154 n’est utilisée qu’après coup pour calculer l’erreur. »</div>
+    <p><a href="https://github.com/MohaDouzi/prevision-frequentation-urbaine/blob/ade12877b7815c51108546dfc905fd4951a8b32a/results/v2/feature_trace_tuesday_21h.csv" target="_blank">Ouvrir la ligne complète corrigée</a></p>
+  </section>
+</main>
+<script>
+  const buttons=[...document.querySelectorAll('nav button')];
+  const sections=[...document.querySelectorAll('section')];
+  buttons.forEach(button=>button.addEventListener('click',()=>{
+    buttons.forEach(b=>b.classList.toggle('active',b===button));
+    sections.forEach(s=>s.classList.toggle('active',s.id===button.dataset.tab));
+    window.scrollTo({top:0,behavior:'smooth'});
+  }));
+</script>
+</body>
+</html>
