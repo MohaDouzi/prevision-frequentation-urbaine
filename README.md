@@ -123,5 +123,6 @@ Le code est sous MIT. Les conditions des données restent celles de la City of S
 ## Documents d'entretien
 
 - [Interface de présentation](presentation/index.html) : vue autonome à ouvrir devant le tuteur, sans VS Code.
+- [Guide complet de présentation](GUIDE_PRESENTATION_RECRUTEUR.md) : données, préparation, entraînement/validation/test, modèles, résultats, limites et MLOps.
 - [RAPPORT_PROJET.md](RAPPORT_PROJET.md) : protocole V1/V2, tables, limites et conclusion.
 - [FICHE_ENTRETIEN.md](FICHE_ENTRETIEN.md) : réponse orale de deux minutes, démonstration et trois puces de CV.
